@@ -104,6 +104,7 @@ global.marked = {
 
 // Import all modules using ES imports
 const { App } = await import('../src/canvas_chat/static/js/app.js');
+const { storage } = await import('../src/canvas_chat/static/js/storage.js');
 
 // Simple test runner
 let passed = 0;
@@ -210,6 +211,50 @@ test('App event listener methods exist', () => {
         if (typeof app[targetName]?.[targetMethod] !== 'function') {
             throw new Error(`Delegated method ${methodName} -> ${target} is not a function`);
         }
+    }
+});
+
+test('exportSession serializes the live graph state (regression)', () => {
+    const originalInit = App.prototype.init;
+    App.prototype.init = async () => {};
+
+    const originalExportSession = storage.exportSession;
+    let exportedSession = null;
+    storage.exportSession = (session) => {
+        exportedSession = session;
+    };
+
+    try {
+        const app = new App();
+        app.session = {
+            id: 'session-1',
+            name: 'Live export',
+            created_at: 1,
+            updated_at: 2,
+            nodes: [],
+            edges: [],
+            tags: {},
+        };
+        app.graph = {
+            toJSON: () => ({
+                nodes: [{ id: 'node-1', type: 'note', content: 'regression-content' }],
+                edges: [{ id: 'edge-1', source: 'node-1', target: 'node-2' }],
+                tags: { important: { name: 'Important', color: '#ff0000' } },
+            }),
+        };
+
+        app.exportSession();
+
+        if (
+            exportedSession?.nodes?.[0]?.content !== 'regression-content' ||
+            exportedSession?.edges?.[0]?.id !== 'edge-1' ||
+            exportedSession?.tags?.important?.name !== 'Important'
+        ) {
+            throw new Error('Export used stale session data instead of the live graph state');
+        }
+    } finally {
+        storage.exportSession = originalExportSession;
+        App.prototype.init = originalInit;
     }
 });
 
