@@ -3645,6 +3645,22 @@ class App {
     // --- Session Management ---
 
     /**
+     * Build a session snapshot from the live CRDT graph.
+     * @returns {Object}
+     */
+    buildSessionSnapshot() {
+        const graphData = this.graph.toJSON();
+        return {
+            ...this.session,
+            updated_at: Date.now(),
+            useCRDT: true,
+            nodes: graphData.nodes,
+            edges: graphData.edges,
+            tags: graphData.tags,
+        };
+    }
+
+    /**
      *
      */
     saveSession() {
@@ -3657,20 +3673,8 @@ class App {
             // y-indexeddb handles graph persistence automatically
             // But we ALSO save the full graph data as a backup for migration safety
             // This ensures we don't lose data if CRDT persistence fails
-            const graphData = this.graph.toJSON();
-            const sessionData = {
-                id: this.session.id,
-                name: this.session.name,
-                created_at: this.session.created_at,
-                updated_at: Date.now(),
-                useCRDT: true,
-                viewport: this.session.viewport,
-                // Keep graph data as backup - this ensures migration can be retried
-                // if CRDT persistence fails or IndexedDB is cleared
-                nodes: graphData.nodes,
-                edges: graphData.edges,
-                tags: graphData.tags,
-            };
+            const sessionData = this.buildSessionSnapshot();
+            this.session = sessionData;
             await storage.saveSession(sessionData);
         }, 500);
     }
@@ -3838,7 +3842,7 @@ class App {
      *
      */
     exportSession() {
-        storage.exportSession(this.session);
+        storage.exportSession(this.buildSessionSnapshot());
     }
 
     /**
