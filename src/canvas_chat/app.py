@@ -873,6 +873,22 @@ def ensure_copilot_allowed() -> None:
         )
 
 
+def copilot_uses_responses_api(model: str) -> bool:
+    """Return whether LiteLLM identifies a Copilot model as Responses-only."""
+    model_id = (
+        model
+        if model.startswith("github_copilot/")
+        else f"github_copilot/{model}"
+    )
+    model_info = litellm.model_cost.get(model_id, {})
+    endpoints = model_info.get("supported_endpoints") or []
+    return model_info.get("mode") == "responses" or (
+        bool(endpoints)
+        and any(endpoint.endswith("/responses") for endpoint in endpoints)
+        and not any(endpoint.endswith("/chat/completions") for endpoint in endpoints)
+    )
+
+
 def prepare_copilot_openai_request(
     kwargs: dict, model: str, api_key: str | None
 ) -> dict:
@@ -892,7 +908,13 @@ def prepare_copilot_openai_request(
             ),
         )
 
-    kwargs["model"] = model.split("/", 1)[1]
+    bare_model = model.split("/", 1)[1]
+    kwargs["model"] = (
+        f"responses/{bare_model}"
+        if copilot_uses_responses_api(model)
+        else bare_model
+    )
+    kwargs["custom_llm_provider"] = "openai"
     kwargs["base_url"] = GITHUB_COPILOT_API_BASE
     add_copilot_headers(kwargs, model)
 
@@ -906,6 +928,8 @@ def copilot_extras_for_bot(prepared: dict[str, Any]) -> dict[str, Any]:
         out["base_url"] = prepared["base_url"]
     if prepared.get("extra_headers"):
         out["extra_headers"] = prepared["extra_headers"]
+    if prepared.get("custom_llm_provider"):
+        out["custom_llm_provider"] = prepared["custom_llm_provider"]
     return out
 
 
@@ -1151,9 +1175,7 @@ def is_chat_model(model_id: str) -> bool:
     model_lower = model_id.lower()
     # Include chat-capable models
     chat_patterns = [
-        "gpt-3.5",
-        "gpt-4",
-        "gpt-oss",
+        "gpt-",
         "chatgpt",
         "claude",
         "gemini",
