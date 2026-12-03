@@ -916,9 +916,7 @@ def ensure_copilot_allowed() -> None:
 def copilot_uses_responses_api(model: str) -> bool:
     """Return whether LiteLLM identifies a Copilot model as Responses-only."""
     model_id = (
-        model
-        if model.startswith("github_copilot/")
-        else f"github_copilot/{model}"
+        model if model.startswith("github_copilot/") else f"github_copilot/{model}"
     )
     model_info = litellm.model_cost.get(model_id, {})
     endpoints = model_info.get("supported_endpoints") or []
@@ -950,9 +948,7 @@ def prepare_copilot_openai_request(
 
     bare_model = model.split("/", 1)[1]
     kwargs["model"] = (
-        f"responses/{bare_model}"
-        if copilot_uses_responses_api(model)
-        else bare_model
+        f"responses/{bare_model}" if copilot_uses_responses_api(model) else bare_model
     )
     kwargs["custom_llm_provider"] = "openai"
     kwargs["base_url"] = GITHUB_COPILOT_API_BASE
