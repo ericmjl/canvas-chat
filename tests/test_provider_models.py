@@ -1,8 +1,8 @@
 import litellm
 import llamabot.bot.simplebot as simplebot_module
+from fastapi.testclient import TestClient
 from llamabot.bot.simplebot import AsyncSimpleBot
 from llamabot.components.messages import HumanMessage
-from fastapi.testclient import TestClient
 
 import canvas_chat.app as app_module
 from canvas_chat.app import app, prepare_copilot_openai_request
