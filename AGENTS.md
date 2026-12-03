@@ -1403,6 +1403,7 @@ Common issues to watch for:
 **Example pattern:** File path mismatches between backend (normalized paths) and frontend (display paths) - always normalize or match flexibly.
 
 **Meta-reminder:** After solving any bug, update this section with what you learned, and remember to follow this meta-loop for future bugs!
+
 - 2026-12-02: Session export must serialize `this.graph.toJSON()` at export time. `this.session` is session metadata and is not kept synchronized with CRDT graph edits, so exporting it directly can produce files with empty `nodes`, `edges`, and `tags`.
 
 ### Common debugging patterns
