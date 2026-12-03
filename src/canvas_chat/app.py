@@ -85,6 +85,30 @@ from canvas_chat.url_fetch_registry import UrlFetchRegistry
 litellm.drop_params = True  # Drop unsupported params gracefully
 
 
+def _copilot_responses_model_rejects_temperature(model: str) -> bool:
+    """Return whether a rewritten Copilot model rejects ``temperature``.
+
+    llamaBot builds completion kwargs after Canvas Chat rewrites Responses-only
+    Copilot models to ``responses/<id>``. LiteLLM then loses the Copilot
+    capability metadata and forwards llamaBot's unconditional temperature.
+    """
+    if not model.startswith("responses/"):
+        return False
+
+    model_id = f"github_copilot/{model.split('/', 1)[1]}"
+    model_info = litellm.model_cost.get(model_id, {})
+    return bool(
+        model_info.get("supports_reasoning")
+        and (
+            model_info.get("mode") == "responses"
+            or any(
+                endpoint.endswith("/responses")
+                for endpoint in model_info.get("supported_endpoints") or []
+            )
+        )
+    )
+
+
 def _patch_litellm_for_llamabot_structured_and_copilot() -> None:
     """Fix LiteLLM + llamabot StructuredBot for GitHub Copilot model IDs.
 
@@ -130,10 +154,26 @@ def _patch_litellm_for_llamabot_structured_and_copilot() -> None:
 
 _patch_litellm_for_llamabot_structured_and_copilot()
 
+import llamabot.bot.simplebot as _lb_simplebot  # noqa: E402
 import llamabot.bot.structuredbot as _lb_structured  # noqa: E402
 
 _lb_structured.get_supported_openai_params = litellm.get_supported_openai_params
 _lb_structured.supports_response_schema = litellm.supports_response_schema
+
+_llamabot_completion_kwargs = _lb_simplebot.completion_kwargs_for_messages
+
+
+def _completion_kwargs_for_messages(
+    bot: Any, messages: list[Any], stream: bool
+) -> dict[str, Any]:
+    """Drop temperature when the rewritten Copilot Responses model rejects it."""
+    completion_kwargs = _llamabot_completion_kwargs(bot, messages, stream)
+    if _copilot_responses_model_rejects_temperature(bot.model_name):
+        completion_kwargs.pop("temperature", None)
+    return completion_kwargs
+
+
+_lb_simplebot.completion_kwargs_for_messages = _completion_kwargs_for_messages
 
 # Text completions use llamabot AsyncSimpleBot / AsyncStructuredBot. LiteLLM is
 # still imported for drop_params, token_counter, Copilot model list, images,
