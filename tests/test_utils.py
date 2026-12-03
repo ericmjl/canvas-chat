@@ -1,6 +1,10 @@
 """Unit tests for utility functions in app.py - no API calls required."""
 
-from canvas_chat.app import extract_provider
+from canvas_chat.app import (
+    copilot_extras_for_bot,
+    extract_provider,
+    prepare_copilot_openai_request,
+)
 
 # --- extract_provider() tests ---
 
@@ -54,6 +58,19 @@ def test_extract_provider_multiple_slashes():
     """Test extracting provider when model string has multiple slashes."""
     # Should take only the first part before the first slash
     assert extract_provider("openai/some/nested/model") == "openai"
+
+
+def test_prepare_copilot_openai_request_forces_openai_provider():
+    """Copilot models must not be inferred from their underlying model name."""
+    prepared = prepare_copilot_openai_request(
+        {"model": "github_copilot/claude-sonnet-4.5", "api_key": "copilot-token"},
+        "github_copilot/claude-sonnet-4.5",
+        "copilot-token",
+    )
+
+    assert prepared["model"] == "claude-sonnet-4.5"
+    assert prepared["custom_llm_provider"] == "openai"
+    assert copilot_extras_for_bot(prepared)["custom_llm_provider"] == "openai"
 
 
 def test_extract_provider_empty_before_slash():
