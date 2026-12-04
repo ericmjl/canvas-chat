@@ -179,6 +179,12 @@ pyrightconfig.json
 # Node.js
 node_modules/
 
+# OpenCode local maintainer tooling lockfiles (not runtime/CI).
+# @opencode-ai/plugin exact-pins transitive deps (zod, cross-spawn),
+# which made Dependabot open security PRs it could not complete.
+.opencode/package-lock.json
+.opencode/bun.lock
+
 # JSDoc output
 out/
 .jsdoc-out/
