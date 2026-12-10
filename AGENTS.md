@@ -60,6 +60,7 @@ This includes:
 
 - 2026-11-17: **Loopback origin normalization (#293 Part A)** — `127.0.0.1` / `0.0.0.0` / `[::1]` are separate browser origins with separate localStorage + IndexedDB. `runLoopbackNormalization()` (`loopback-migration.js`) is the FIRST statement of the `DOMContentLoaded` handler in `app.js`, before `new App()`. It redirects to `localhost` (scheme/port/path/query preserved; LAN/tailnet/public hosts never touched; once per tab via `sessionStorage` guard). If sessions exist under the old origin it shows `#loopback-migration-modal` first (Export sessions → one `.canvaschat` bundle via `storage.exportSessionsBundle()`; `storage.importSession()` accepts bundles). Pure helpers in `origin-normalization.js`; `storage.isLocalhost()` shares `LOOPBACK_HOSTNAMES`. `__main__.py` opens the browser at `http://localhost:<port>` via `browser_url_for()`. **Cypress `baseUrl` is now `http://localhost:7865`** so E2E tests never hit the redirect mid-test. Part B (sync backend) is NOT implemented — it is blocked on the HLD decision in #293. Docs: `docs/how-to/local-addresses.md`.
 - 2026-11-17: **Cypress under Electron hosts** — `ELECTRON_RUN_AS_NODE=1` is exported by T3 / VS Code / Cursor to every child shell and makes Cypress's Electron binary run as plain Node (`bad option: --no-sandbox`, "Cypress failed to start"). It cannot be fixed in `cypress.config.js` (the binary is spawned before config loads) or in dotfiles (agent shells are `bash -c`). Fix: `scripts/run-cypress.mjs` deletes the variable and spawns the CLI; exposed as `pixi run cypress <args>` (`package.json` `cy:open`/`cy:run` delegate to it). Use it instead of `npx cypress`. Known pre-existing flake: `html_slides.cy.js` "shows placeholder when slides node has no content" types into `#chat-input` before the app finishes booting (fails on `main` too; not in the CI spec list).
+- 2026-12-10: **ESLint 10 + flat config** — Linting uses `eslint.config.js` (ESLint 10 dropped `.eslintrc*`). `eslint-plugin-jsdoc` must be `>=62.7.0` for the ESLint 10 peer range; keep the pre-commit `mirrors-eslint` rev and `additional_dependencies` in lockstep with `package.json`. Do not use `--legacy-peer-deps` / `--force` to paper over peer conflicts.
 
 **Python commands:** Use `pixi run python` when running project Python commands so the pixi environment and dependencies are active.
 
@@ -352,7 +353,7 @@ Quick reference guide for finding the right documentation based on what you need
 
 ### JSDoc Documentation
 
-JSDoc linting runs automatically via pre-commit hooks on commit. JSDoc errors will block commits.
+JSDoc linting runs automatically via pre-commit hooks on commit. JSDoc errors will block commits. ESLint 10 reads `eslint.config.js` (flat config); `npm run lint` and the pre-commit eslint hook both load that file.
 
 **Note:** The project uses plain JavaScript (`.js` files) with JSDoc type annotations for documentation purposes only. TypeScript type checking is not enforced - JSDoc annotations are used to improve code documentation and IDE support, but the code remains JavaScript.
 
