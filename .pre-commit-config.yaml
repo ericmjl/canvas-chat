@@ -19,20 +19,14 @@ repos:
       hooks:
           - id: markdownlint-cli2
             args: ['--fix']
-    - repo: https://github.com/pre-commit/mirrors-eslint
-      rev: v10.16.0
-      hooks:
-          - id: eslint
-            files: ^src/canvas_chat/static/js/.*\.js$
-            types: [file]
-            args: ['--fix']
-            language_version: '22.14.0'
-            additional_dependencies:
-                - eslint@10.16.0
-                - eslint-plugin-jsdoc@65.7.5
-                - globals@17.15.0
     - repo: local
       hooks:
+          - id: eslint
+            name: eslint
+            entry: npx --no-install eslint --fix
+            language: system
+            files: ^src/canvas_chat/static/js/.*\.js$
+            types: [file]
           - id: pixi-lock
             name: Update pixi.lock
             entry: pixi lock

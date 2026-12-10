@@ -5,6 +5,7 @@ import globals from 'globals';
 /**
  * Flat ESLint config migrated from `.eslintrc.json` for ESLint 10.
  * Rule names, severities, and options are unchanged.
+ * Imports resolve from the project node_modules (npm ci / npm install).
  */
 export default defineConfig([
     {
