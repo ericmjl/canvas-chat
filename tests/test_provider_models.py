@@ -5,7 +5,11 @@ from llamabot.bot.simplebot import AsyncSimpleBot
 from llamabot.components.messages import HumanMessage
 
 import canvas_chat.app as app_module
-from canvas_chat.app import app, prepare_copilot_openai_request
+from canvas_chat.app import (
+    app,
+    copilot_extras_for_bot,
+    prepare_copilot_openai_request,
+)
 from canvas_chat.config import AppConfig
 
 
@@ -28,12 +32,22 @@ def test_provider_models_copilot_without_api_key(monkeypatch):
     assert all(model["provider"] == "GitHub Copilot" for model in data)
 
 
-def test_provider_models_copilot_includes_current_gpt_versions(monkeypatch):
-    """Copilot's current GPT model families should not be filtered out."""
+def test_provider_models_copilot_includes_current_chat_model_families(monkeypatch):
+    """Current Copilot chat model families should not be filtered out."""
     monkeypatch.setattr(
         litellm,
         "github_copilot_models",
-        {"github_copilot/gpt-5.6-luna", "github_copilot/gpt-6-luna"},
+        {
+            "github_copilot/gpt-5.6-luna",
+            "github_copilot/gpt-6-luna",
+            "github_copilot/grok-4.5",
+            "github_copilot/grok-4.6",
+            "github_copilot/grok-4.7",
+            "github_copilot/kimi-k3",
+            "github_copilot/mai-code-1.1-flash",
+            "github_copilot/mai-code-2",
+            "github_copilot/mai-code-2-flash",
+        },
     )
 
     client = TestClient(app)
@@ -44,6 +58,13 @@ def test_provider_models_copilot_includes_current_gpt_versions(monkeypatch):
     assert ids == {
         "github_copilot/gpt-5.6-luna",
         "github_copilot/gpt-6-luna",
+        "github_copilot/grok-4.5",
+        "github_copilot/grok-4.6",
+        "github_copilot/grok-4.7",
+        "github_copilot/kimi-k3",
+        "github_copilot/mai-code-1.1-flash",
+        "github_copilot/mai-code-2",
+        "github_copilot/mai-code-2-flash",
     }
 
 
@@ -51,7 +72,7 @@ def test_copilot_responses_model_uses_responses_endpoint(monkeypatch):
     """Copilot Responses-only models should not use chat/completions."""
     monkeypatch.setitem(
         litellm.model_cost,
-        "github_copilot/gpt-6-luna",
+        "github_copilot/mai-code-2",
         {
             "mode": "responses",
             "supported_endpoints": ["/v1/responses"],
@@ -59,20 +80,21 @@ def test_copilot_responses_model_uses_responses_endpoint(monkeypatch):
     )
 
     prepared = prepare_copilot_openai_request(
-        {"model": "github_copilot/gpt-6-luna"},
-        "github_copilot/gpt-6-luna",
+        {"model": "github_copilot/mai-code-2"},
+        "github_copilot/mai-code-2",
         "copilot-token",
     )
 
-    assert prepared["model"] == "responses/gpt-6-luna"
+    assert prepared["model"] == "responses/mai-code-2"
     assert prepared["custom_llm_provider"] == "openai"
+    assert copilot_extras_for_bot(prepared)["custom_llm_provider"] == "openai"
 
 
 def test_copilot_responses_reasoning_model_omits_temperature(monkeypatch):
     """Reasoning-only Responses models reject temperature entirely."""
     monkeypatch.setitem(
         litellm.model_cost,
-        "github_copilot/gpt-6-luna",
+        "github_copilot/mai-code-2",
         {
             "mode": "responses",
             "supported_endpoints": ["/v1/responses"],
@@ -81,8 +103,8 @@ def test_copilot_responses_reasoning_model_omits_temperature(monkeypatch):
     )
 
     prepared = prepare_copilot_openai_request(
-        {"model": "github_copilot/gpt-6-luna"},
-        "github_copilot/gpt-6-luna",
+        {"model": "github_copilot/mai-code-2"},
+        "github_copilot/mai-code-2",
         "copilot-token",
     )
     bot = AsyncSimpleBot(
@@ -99,13 +121,47 @@ def test_copilot_responses_reasoning_model_omits_temperature(monkeypatch):
     assert "temperature" not in kwargs
 
 
-def test_chat_model_preserves_temperature():
-    """Standard chat models should keep their configured temperature."""
+def test_copilot_chat_model_uses_chat_completion_model_name(monkeypatch):
+    """Keep chat-capable Copilot models on the chat-completions path."""
+    monkeypatch.setitem(
+        litellm.model_cost,
+        "github_copilot/claude-sonnet-4.5",
+        {"supported_endpoints": ["/v1/chat/completions"]},
+    )
+
+    prepared = prepare_copilot_openai_request(
+        {"model": "github_copilot/claude-sonnet-4.5"},
+        "github_copilot/claude-sonnet-4.5",
+        "copilot-token",
+    )
+
+    assert prepared["model"] == "claude-sonnet-4.5"
+    assert prepared["custom_llm_provider"] == "openai"
+
+
+def test_copilot_chat_model_preserves_temperature(monkeypatch):
+    """Chat-capable Copilot models should keep their configured temperature."""
+    model = "github_copilot/gpt-4o"
+    monkeypatch.setitem(
+        litellm.model_cost,
+        model,
+        {"supported_endpoints": ["/v1/chat/completions"]},
+    )
+    prepared = prepare_copilot_openai_request(
+        {"model": model, "api_key": "copilot-token"},
+        model,
+        "copilot-token",
+    )
+
+    assert prepared["model"] == "gpt-4o"
+
     bot = AsyncSimpleBot(
         system_prompt="Summarize the input.",
-        model_name="gpt-4o-mini",
+        model_name=prepared["model"],
         temperature=0.5,
         stream_target="none",
+        api_key=prepared.get("api_key"),
+        **copilot_extras_for_bot(prepared),
     )
 
     kwargs = simplebot_module.completion_kwargs_for_messages(
