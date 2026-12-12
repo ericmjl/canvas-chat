@@ -81,63 +81,46 @@ from canvas_chat.realtime_providers.gemini import GeminiRealtimeBridge
 from canvas_chat.realtime_providers.openai import OpenAIRealtimeBridge
 from canvas_chat.url_fetch_registry import UrlFetchRegistry
 
-# LiteLLM: patch before StructuredBot uses ``get_supported_openai_params`` (see below).
-litellm.drop_params = True  # Drop unsupported params gracefully
+# LiteLLM: drop unsupported parameters gracefully.
+litellm.drop_params = True
 
 
-def _patch_litellm_for_llamabot_structured_and_copilot() -> None:
-    """Fix LiteLLM + llamabot StructuredBot for GitHub Copilot model IDs.
+def patch_litellm_supports_response_schema_for_copilot() -> None:
+    """Make LiteLLM report GitHub Copilot models as schema-capable.
 
-    For ``github_copilot/...``, LiteLLM often returns ``None`` from
-    :func:`litellm.get_supported_openai_params`, and ``False`` from
-    :func:`litellm.supports_response_schema`. llamabot's
-    :class:`~llamabot.bot.structuredbot.StructuredBot` then does
-    ``\"response_format\" in params`` and crashes with
-    ``TypeError: argument of type 'NoneType' is not a container or iterable``,
-    or raises ``ValueError`` when params is ``[]``.
+    Copilot's chat API is OpenAI-compatible and accepts JSON-schema
+    ``response_format``, but LiteLLM's catalog leaves ``supports_response_schema``
+    unset for most ``github_copilot/...`` rows. This app's structured-output
+    endpoints (summarize, refine-query, matrix, PowerPoint) call
+    ``litellm.supports_response_schema`` directly as a pre-check, passing the
+    ``github_copilot/...`` id, so they need this override to let Copilot through.
 
-    Copilot's chat API is OpenAI-compatible and supports JSON / schema-style
-    responses for structured extraction. We mirror OpenAI's supported param list
-    and treat Copilot as schema-capable when the upstream helpers return
-    unknown/unsupported.
-
-    llamabot imports these functions into ``structuredbot`` by name; after
-    patching :mod:`litellm`, rebind them on that module so runtime lookups use
-    the wrappers.
+    This is the only LiteLLM function the app replaces. Since llamabot 0.19.23,
+    llamabot handles Copilot and Responses-only models itself: it omits
+    ``temperature`` for Responses-only models, routes ``responses/<id>`` through
+    LiteLLM's Responses bridge, and resolves those ids in the StructuredBot
+    capability gate. Do not patch ``llamabot.bot.simplebot`` from here, and do
+    not wrap ``litellm.get_supported_openai_params``: returning ``[]`` for
+    unknown models makes LiteLLM's ``drop_params`` drop every optional
+    parameter, where LiteLLM alone would fall back to OpenAI's parameter list.
     """
-    _orig_params = litellm.get_supported_openai_params
-    _orig_schema = litellm.supports_response_schema
+    original = litellm.supports_response_schema
 
-    def _params_wrapped(*args: Any, **kwargs: Any) -> Any:
-        out = _orig_params(*args, **kwargs)
-        if out is not None:
-            return out
-        model = args[0] if args else kwargs.get("model", "")
-        if isinstance(model, str) and model.startswith("github_copilot/"):
-            if args:
-                return _orig_params("openai/gpt-4o", *args[1:])
-            return _orig_params(**{**kwargs, "model": "openai/gpt-4o"})
-        return []
-
-    def _schema_wrapped(model: str, custom_llm_provider: str | None = None) -> bool:
+    def supports_response_schema_for_copilot(
+        model: str, custom_llm_provider: str | None = None
+    ) -> bool:
         if isinstance(model, str) and model.startswith("github_copilot/"):
             return True
-        return _orig_schema(model=model, custom_llm_provider=custom_llm_provider)
+        return original(model=model, custom_llm_provider=custom_llm_provider)
 
-    litellm.get_supported_openai_params = _params_wrapped  # type: ignore[method-assign]
-    litellm.supports_response_schema = _schema_wrapped  # type: ignore[method-assign]
+    litellm.supports_response_schema = supports_response_schema_for_copilot  # type: ignore[method-assign]
 
 
-_patch_litellm_for_llamabot_structured_and_copilot()
-
-import llamabot.bot.structuredbot as _lb_structured  # noqa: E402
-
-_lb_structured.get_supported_openai_params = litellm.get_supported_openai_params
-_lb_structured.supports_response_schema = litellm.supports_response_schema
+patch_litellm_supports_response_schema_for_copilot()
 
 # Text completions use llamabot AsyncSimpleBot / AsyncStructuredBot. LiteLLM is
-# still imported for drop_params, token_counter, Copilot model list, images,
-# and supports_response_schema (StructuredBot uses litellm internally too).
+# still imported for drop_params, token counting, the Copilot model list, images,
+# and the Copilot schema pre-check above.
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -873,6 +856,20 @@ def ensure_copilot_allowed() -> None:
         )
 
 
+def copilot_uses_responses_api(model: str) -> bool:
+    """Return whether LiteLLM identifies a Copilot model as Responses-only."""
+    model_id = (
+        model if model.startswith("github_copilot/") else f"github_copilot/{model}"
+    )
+    model_info = litellm.model_cost.get(model_id, {})
+    endpoints = model_info.get("supported_endpoints") or []
+    return model_info.get("mode") == "responses" or (
+        bool(endpoints)
+        and any(endpoint.endswith("/responses") for endpoint in endpoints)
+        and not any(endpoint.endswith("/chat/completions") for endpoint in endpoints)
+    )
+
+
 def prepare_copilot_openai_request(
     kwargs: dict, model: str, api_key: str | None
 ) -> dict:
@@ -892,7 +889,11 @@ def prepare_copilot_openai_request(
             ),
         )
 
-    kwargs["model"] = model.split("/", 1)[1]
+    bare_model = model.split("/", 1)[1]
+    kwargs["model"] = (
+        f"responses/{bare_model}" if copilot_uses_responses_api(model) else bare_model
+    )
+    kwargs["custom_llm_provider"] = "openai"
     kwargs["base_url"] = GITHUB_COPILOT_API_BASE
     add_copilot_headers(kwargs, model)
 
@@ -906,6 +907,8 @@ def copilot_extras_for_bot(prepared: dict[str, Any]) -> dict[str, Any]:
         out["base_url"] = prepared["base_url"]
     if prepared.get("extra_headers"):
         out["extra_headers"] = prepared["extra_headers"]
+    if prepared.get("custom_llm_provider"):
+        out["custom_llm_provider"] = prepared["custom_llm_provider"]
     return out
 
 
@@ -1147,19 +1150,20 @@ def get_context_window(model_id: str) -> int:
 
 
 def is_chat_model(model_id: str) -> bool:
-    """Filter for models that support chat completions."""
+    """Filter for conversational model families in provider listings."""
     model_lower = model_id.lower()
     # Include chat-capable models
     chat_patterns = [
-        "gpt-3.5",
-        "gpt-4",
-        "gpt-oss",
+        "gpt-",
         "chatgpt",
         "claude",
         "gemini",
         "llama",
         "mixtral",
         "deepseek",
+        "grok",
+        "kimi",
+        "mai-",
         "qwen",
         "compound",  # Groq compound models
     ]
