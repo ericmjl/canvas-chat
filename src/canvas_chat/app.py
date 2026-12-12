@@ -81,98 +81,46 @@ from canvas_chat.realtime_providers.gemini import GeminiRealtimeBridge
 from canvas_chat.realtime_providers.openai import OpenAIRealtimeBridge
 from canvas_chat.url_fetch_registry import UrlFetchRegistry
 
-# LiteLLM: patch before StructuredBot uses ``get_supported_openai_params`` (see below).
-litellm.drop_params = True  # Drop unsupported params gracefully
+# LiteLLM: drop unsupported parameters gracefully.
+litellm.drop_params = True
 
 
-def copilot_responses_model_rejects_temperature(model: str) -> bool:
-    """Return whether a rewritten Copilot model rejects ``temperature``."""
-    if not model.startswith("responses/"):
-        return False
+def patch_litellm_supports_response_schema_for_copilot() -> None:
+    """Make LiteLLM report GitHub Copilot models as schema-capable.
 
-    model_id = f"github_copilot/{model.split('/', 1)[1]}"
-    model_info = litellm.model_cost.get(model_id, {})
-    return bool(
-        model_info.get("supports_reasoning")
-        and (
-            model_info.get("mode") == "responses"
-            or any(
-                endpoint.endswith("/responses")
-                for endpoint in model_info.get("supported_endpoints") or []
-            )
-        )
-    )
+    Copilot's chat API is OpenAI-compatible and accepts JSON-schema
+    ``response_format``, but LiteLLM's catalog leaves ``supports_response_schema``
+    unset for most ``github_copilot/...`` rows. This app's structured-output
+    endpoints (summarize, refine-query, matrix, PowerPoint) call
+    ``litellm.supports_response_schema`` directly as a pre-check, passing the
+    ``github_copilot/...`` id, so they need this override to let Copilot through.
 
-
-def _patch_litellm_for_llamabot_structured_and_copilot() -> None:
-    """Fix LiteLLM + llamabot StructuredBot for GitHub Copilot model IDs.
-
-    For ``github_copilot/...``, LiteLLM often returns ``None`` from
-    :func:`litellm.get_supported_openai_params`, and ``False`` from
-    :func:`litellm.supports_response_schema`. llamabot's
-    :class:`~llamabot.bot.structuredbot.StructuredBot` then does
-    ``\"response_format\" in params`` and crashes with
-    ``TypeError: argument of type 'NoneType' is not a container or iterable``,
-    or raises ``ValueError`` when params is ``[]``.
-
-    Copilot's chat API is OpenAI-compatible and supports JSON / schema-style
-    responses for structured extraction. We mirror OpenAI's supported param list
-    and treat Copilot as schema-capable when the upstream helpers return
-    unknown/unsupported.
-
-    llamabot imports these functions into ``structuredbot`` by name; after
-    patching :mod:`litellm`, rebind them on that module so runtime lookups use
-    the wrappers.
+    This is the only LiteLLM function the app replaces. Since llamabot 0.19.23,
+    llamabot handles Copilot and Responses-only models itself: it omits
+    ``temperature`` for Responses-only models, routes ``responses/<id>`` through
+    LiteLLM's Responses bridge, and resolves those ids in the StructuredBot
+    capability gate. Do not patch ``llamabot.bot.simplebot`` from here, and do
+    not wrap ``litellm.get_supported_openai_params``: returning ``[]`` for
+    unknown models makes LiteLLM's ``drop_params`` drop every optional
+    parameter, where LiteLLM alone would fall back to OpenAI's parameter list.
     """
-    _orig_params = litellm.get_supported_openai_params
-    _orig_schema = litellm.supports_response_schema
+    original = litellm.supports_response_schema
 
-    def _params_wrapped(*args: Any, **kwargs: Any) -> Any:
-        out = _orig_params(*args, **kwargs)
-        if out is not None:
-            return out
-        model = args[0] if args else kwargs.get("model", "")
-        if isinstance(model, str) and model.startswith("github_copilot/"):
-            if args:
-                return _orig_params("openai/gpt-4o", *args[1:])
-            return _orig_params(**{**kwargs, "model": "openai/gpt-4o"})
-        return []
-
-    def _schema_wrapped(model: str, custom_llm_provider: str | None = None) -> bool:
+    def supports_response_schema_for_copilot(
+        model: str, custom_llm_provider: str | None = None
+    ) -> bool:
         if isinstance(model, str) and model.startswith("github_copilot/"):
             return True
-        return _orig_schema(model=model, custom_llm_provider=custom_llm_provider)
+        return original(model=model, custom_llm_provider=custom_llm_provider)
 
-    litellm.get_supported_openai_params = _params_wrapped  # type: ignore[method-assign]
-    litellm.supports_response_schema = _schema_wrapped  # type: ignore[method-assign]
-
-
-_patch_litellm_for_llamabot_structured_and_copilot()
-
-import llamabot.bot.simplebot as lb_simplebot  # noqa: E402
-import llamabot.bot.structuredbot as _lb_structured  # noqa: E402
-
-_lb_structured.get_supported_openai_params = litellm.get_supported_openai_params
-_lb_structured.supports_response_schema = litellm.supports_response_schema
-
-llamabot_completion_kwargs = lb_simplebot.completion_kwargs_for_messages
+    litellm.supports_response_schema = supports_response_schema_for_copilot  # type: ignore[method-assign]
 
 
-def completion_kwargs_for_messages(
-    bot: Any, messages: list[Any], stream: bool
-) -> dict[str, Any]:
-    """Drop temperature when the rewritten Copilot Responses model rejects it."""
-    completion_kwargs = llamabot_completion_kwargs(bot, messages, stream)
-    if copilot_responses_model_rejects_temperature(bot.model_name):
-        completion_kwargs.pop("temperature", None)
-    return completion_kwargs
-
-
-lb_simplebot.completion_kwargs_for_messages = completion_kwargs_for_messages
+patch_litellm_supports_response_schema_for_copilot()
 
 # Text completions use llamabot AsyncSimpleBot / AsyncStructuredBot. LiteLLM is
-# still imported for drop_params, token_counter, Copilot model list, images,
-# and supports_response_schema (StructuredBot uses litellm internally too).
+# still imported for drop_params, token counting, the Copilot model list, images,
+# and the Copilot schema pre-check above.
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
