@@ -171,6 +171,14 @@ def test_copilot_chat_model_preserves_temperature(monkeypatch):
     assert kwargs["temperature"] == 0.5
 
 
+def test_app_leaves_llamabot_completion_kwargs_unpatched():
+    """llamabot handles Copilot temperature itself, so app.py must not wrap it."""
+    assert (
+        simplebot_module.completion_kwargs_for_messages.__module__
+        == "llamabot.bot.simplebot"
+    )
+
+
 def test_provider_models_copilot_blocked_in_admin_mode(monkeypatch):
     """Copilot models should be blocked in admin mode."""
     admin_config = AppConfig(models=[], plugins=[], admin_mode=True)
