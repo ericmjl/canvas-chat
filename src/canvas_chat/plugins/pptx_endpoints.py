@@ -18,7 +18,6 @@ import traceback
 from pathlib import Path
 from typing import Any
 
-import litellm
 from fastapi import File, UploadFile
 from llamabot import AsyncStructuredBot
 from llamabot.components.messages import HumanMessage
@@ -216,12 +215,11 @@ Rules:
         try:
             from canvas_chat.app import (
                 copilot_extras_for_bot,
+                model_supports_structured_output,
                 prepare_copilot_openai_request,
             )
 
-            if not litellm.supports_response_schema(
-                model=request.model, custom_llm_provider=None
-            ):
+            if not model_supports_structured_output(request.model):
                 raise HTTPException(
                     status_code=400,
                     detail=(
@@ -322,12 +320,11 @@ Rules:
         try:
             from canvas_chat.app import (
                 copilot_extras_for_bot,
+                model_supports_structured_output,
                 prepare_copilot_openai_request,
             )
 
-            if not litellm.supports_response_schema(
-                model=request.model, custom_llm_provider=None
-            ):
+            if not model_supports_structured_output(request.model):
                 raise HTTPException(
                     status_code=400,
                     detail=(
@@ -445,12 +442,11 @@ Rules:
         try:
             from canvas_chat.app import (
                 copilot_extras_for_bot,
+                model_supports_structured_output,
                 prepare_copilot_openai_request,
             )
 
-            if not litellm.supports_response_schema(
-                model=request.model, custom_llm_provider=None
-            ):
+            if not model_supports_structured_output(request.model):
                 raise HTTPException(
                     status_code=400,
                     detail=(

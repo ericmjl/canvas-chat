@@ -8,7 +8,6 @@ and filling matrix cells.
 import logging
 import traceback
 
-import litellm
 from fastapi import HTTPException
 from llamabot import AsyncStructuredBot
 from llamabot.components.messages import HumanMessage
@@ -69,6 +68,7 @@ def register_endpoints(app):
             extract_provider,
             get_api_key_for_provider,
             inject_admin_credentials,
+            model_supports_structured_output,
             prepare_copilot_openai_request,
         )
 
@@ -108,11 +108,7 @@ Example 2 output: {{"rows": ["GitHub Copilot", "Tabnine"], "columns": ["Price", 
         try:
             api_key = get_api_key_for_provider(provider, request.api_key)
 
-            # Use ``litellm.supports_response_schema`` (module attribute), not a
-            # function imported before ``app`` patches Copilot (see app.py).
-            if not litellm.supports_response_schema(
-                model=request.model, custom_llm_provider=None
-            ):
+            if not model_supports_structured_output(request.model):
                 raise HTTPException(
                     status_code=400,
                     detail=(

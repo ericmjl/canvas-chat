@@ -40,7 +40,7 @@ This LLD describes migrating **chat completions** (streaming and non-streaming) 
 └─────────────┘     │  + copilot hook  │     │  Structured │
        │            └────────┬─────────┘     └─────────────┘
        │                     │
-       │                     └── (optional) litellm.supports_response_schema
+       │                     └── (optional) litellm.register_model (bare Copilot names)
        │
        └── unchanged: aimage_generation, token_counter, github_copilot_models
 ```
@@ -57,7 +57,7 @@ Planned module (name TBD, e.g. `canvas_chat/llm_adapter.py`):
 
 - **Inputs:** Same as current routes—OpenRouter-style model strings, optional `base_url`, per-provider API keys, message lists.
 - **Outputs:** Byte-for-byte compatible SSE where applicable; JSON bodies unchanged for REST endpoints.
-- **Structured capability detection:** May continue to call `litellm.supports_response_schema` in the adapter until StructuredBot exposes a single abstraction for “schema supported.”
+- **Structured capability detection:** Uses llamabot's `model_supports_structured_output` on the name the bot receives (`app.model_supports_structured_output`), which is the same check `StructuredBot` applies, so the two never disagree. The app no longer calls `litellm.supports_response_schema`. Bare Copilot names are registered with `litellm.register_model` at import so the check can see them (#321).
 
 ## 6. Error handling
 
