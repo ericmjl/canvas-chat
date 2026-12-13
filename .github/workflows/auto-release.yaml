@@ -97,6 +97,17 @@ jobs:
               if: steps.check_release.outputs.already_released == 'false'
               uses: astral-sh/setup-uv@v7
 
+            - name: Setup Node.js
+              if: steps.check_release.outputs.already_released == 'false'
+              uses: actions/setup-node@v7
+              with:
+                  node-version: '22'
+                  cache: 'npm'
+
+            - name: Install npm dependencies
+              if: steps.check_release.outputs.already_released == 'false'
+              run: npm ci
+
             - name: Set version name
               if: steps.check_release.outputs.already_released == 'false'
               run: echo "VERSION_NAME=${{ github.event.inputs.version_name || env.DEFAULT_VERSION_NAME }}" >> $GITHUB_ENV
