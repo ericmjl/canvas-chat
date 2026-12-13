@@ -3,7 +3,7 @@ name = "canvas-chat"
 version = "0.1.120"
 description = "A visual, non-linear chat interface where conversations are nodes on an infinite canvas"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.13,<3.15"
 dependencies = [
     "fastapi>=0.115.0",
     "uvicorn>=0.32.0",

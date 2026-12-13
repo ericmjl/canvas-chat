@@ -36,7 +36,7 @@ The Modal deployment sets this to `false`:
 ```python
 # modal_app.py
 image = (
-    modal.Image.debian_slim(python_version="3.11")
+    modal.Image.debian_slim(python_version="3.13")
     .pip_install(...)
     .env({"CANVAS_CHAT_ENABLE_GITHUB_COPILOT": "false"})
 )

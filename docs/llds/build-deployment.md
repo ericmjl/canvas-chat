@@ -183,7 +183,7 @@ npm run build                  # Builds to src/canvas_chat/static/svelte-dist/
 
 `modal_app.py` creates a Modal image and serves the FastAPI app:
 
-1. **Image setup**: Debian slim + Python 3.11 + system packages (LibreOffice, fonts)
+1. **Image setup**: Debian slim + Python 3.13 + system packages (LibreOffice, fonts)
 2. **Package copy**: `.add_local_dir("src/canvas_chat", remote_path="/app/canvas_chat")` copies the entire Python package (including `static/svelte-dist/`)
 3. **Runtime**: FastAPI mounts `StaticFiles` at `/static` and serves the HTML shell + built bundles
 
@@ -282,7 +282,7 @@ The `launch` command starts uvicorn with the FastAPI app, which serves the pre-b
 
 ### What Users Do Need
 
-- Python >= 3.11
+- Python >= 3.13, < 3.15 (the range `llamabot` supports)
 - Dependencies listed in `pyproject.toml` (fastapi, litellm, etc.)
 
 ## Development Workflow
