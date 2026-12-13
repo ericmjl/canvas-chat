@@ -32,6 +32,7 @@ from uuid import uuid4
 import html2text
 import httpx
 import litellm
+import llamabot
 from exa_py import Exa
 from fastapi import (
     FastAPI,
@@ -85,42 +86,72 @@ from canvas_chat.url_fetch_registry import UrlFetchRegistry
 litellm.drop_params = True
 
 
-def patch_litellm_supports_response_schema_for_copilot() -> None:
-    """Make LiteLLM report GitHub Copilot models as schema-capable.
+def copilot_structured_output_models_to_register(
+    model_cost: dict, copilot_models: set[str]
+) -> dict[str, dict]:
+    """Return catalog rows to add under the bare names of Copilot chat models.
 
-    Copilot's chat API is OpenAI-compatible and accepts JSON-schema
-    ``response_format``, but LiteLLM's catalog leaves ``supports_response_schema``
-    unset for most ``github_copilot/...`` rows. This app's structured-output
-    endpoints (summarize, refine-query, matrix, PowerPoint) call
-    ``litellm.supports_response_schema`` directly as a pre-check, passing the
-    ``github_copilot/...`` id, so they need this override to let Copilot through.
+    Copilot requests carry the bare model name (``claude-sonnet-4.6``), so that is
+    the name LlamaBot checks before it builds a ``StructuredBot``. LiteLLM keys
+    the same model as ``github_copilot/claude-sonnet-4.6``. For models that exist
+    only under that key, the check finds no row and rejects a model that does
+    support structured output. Copying the row under the bare name lets the check
+    and the request agree.
 
-    This is the only LiteLLM function the app replaces. Since llamabot 0.19.23,
-    llamabot handles Copilot and Responses-only models itself: it omits
-    ``temperature`` for Responses-only models, routes ``responses/<id>`` through
-    LiteLLM's Responses bridge, and resolves those ids in the StructuredBot
-    capability gate. Do not patch ``llamabot.bot.simplebot`` from here, and do
-    not wrap ``litellm.get_supported_openai_params``: returning ``[]`` for
-    unknown models makes LiteLLM's ``drop_params`` drop every optional
-    parameter, where LiteLLM alone would fall back to OpenAI's parameter list.
+    Only chat rows marked ``supports_response_schema`` are copied, and only when
+    the bare name has no row of its own. A row that already exists under the bare
+    name belongs to another provider and is left alone.
+
+    :param model_cost: LiteLLM's ``model_cost`` mapping.
+    :param copilot_models: Copilot model ids, each starting with ``github_copilot/``.
+    :return: Bare model name to the row to register. Rows are labeled ``openai``
+        because this app always calls Copilot through its OpenAI-compatible API.
     """
-    original = litellm.supports_response_schema
+    to_register: dict[str, dict] = {}
+    for copilot_id in sorted(copilot_models):
+        if not copilot_id.startswith("github_copilot/"):
+            continue
+        bare = copilot_id.split("/", 1)[1]
+        row = model_cost.get(copilot_id)
+        if not isinstance(row, dict) or bare in model_cost:
+            continue
+        if row.get("mode") != "chat" or row.get("supports_response_schema") is not True:
+            continue
+        to_register[bare] = {**row, "litellm_provider": "openai"}
+    return to_register
 
-    def supports_response_schema_for_copilot(
-        model: str, custom_llm_provider: str | None = None
-    ) -> bool:
-        if isinstance(model, str) and model.startswith("github_copilot/"):
-            return True
-        return original(model=model, custom_llm_provider=custom_llm_provider)
 
-    litellm.supports_response_schema = supports_response_schema_for_copilot  # type: ignore[method-assign]
+def unknown_to_litellm(model: str) -> bool:
+    """Return whether LiteLLM has no catalog row that ``model`` resolves to.
+
+    ``litellm.register_model`` merges into whichever row a name resolves to, so
+    a name LiteLLM can already place must stay out of the registration.
+    """
+    try:
+        litellm.get_model_info(model=model)
+    except Exception:
+        return True
+    return False
 
 
-patch_litellm_supports_response_schema_for_copilot()
+def register_copilot_structured_output_models() -> list[str]:
+    """Register bare Copilot chat model names with LiteLLM; return what was added."""
+    rows = copilot_structured_output_models_to_register(
+        litellm.model_cost, litellm.github_copilot_models
+    )
+    added: list[str] = []
+    for bare, row in rows.items():
+        if not unknown_to_litellm(bare):
+            continue
+        litellm.register_model({bare: row})
+        added.append(bare)
+    return added
+
+
+register_copilot_structured_output_models()
 
 # Text completions use llamabot AsyncSimpleBot / AsyncStructuredBot. LiteLLM is
-# still imported for drop_params, token counting, the Copilot model list, images,
-# and the Copilot schema pre-check above.
+# still imported for drop_params, token counting, the Copilot model list, and images.
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -509,15 +540,18 @@ async def run_structured_summarize(
     completion_kwargs = dict(extras)
     if max_tokens is not None:
         completion_kwargs["max_tokens"] = max_tokens
-    bot = AsyncStructuredBot(
-        system_prompt=full_system,
-        pydantic_model=SummarizeOutput,
-        model_name=prep["model"],
-        temperature=temperature,
-        stream_target="none",
-        api_key=prep.get("api_key"),
-        **completion_kwargs,
-    )
+    try:
+        bot = AsyncStructuredBot(
+            system_prompt=full_system,
+            pydantic_model=SummarizeOutput,
+            model_name=prep["model"],
+            temperature=temperature,
+            stream_target="none",
+            api_key=prep.get("api_key"),
+            **completion_kwargs,
+        )
+    except ValueError as exc:
+        raise structured_output_unsupported(model) from exc
     result = await bot(HumanMessage(content=user_prompt), num_attempts=num_attempts)
     if result is None:
         raise RuntimeError("Structured summarization returned None")
@@ -870,6 +904,44 @@ def copilot_uses_responses_api(model: str) -> bool:
     )
 
 
+def copilot_bot_model_name(model: str) -> str:
+    """Return the model name a bot receives for ``model``.
+
+    Copilot requests carry the bare model name, routed through LiteLLM's
+    Responses bridge (``responses/<name>``) when the model is Responses-only.
+    Every other model passes through unchanged.
+    """
+    if not is_copilot_model(model):
+        return model
+    bare_model = model.split("/", 1)[1]
+    return (
+        f"responses/{bare_model}" if copilot_uses_responses_api(model) else bare_model
+    )
+
+
+def model_supports_structured_output(model: str) -> bool:
+    """Return whether :class:`AsyncStructuredBot` accepts ``model``.
+
+    Endpoints call this before they build a structured bot, so a model LlamaBot
+    would reject fails the request with a clear 400 instead of a 500. It runs
+    LlamaBot's own check on the same model name the bot receives (see
+    :func:`copilot_bot_model_name`), which keeps the pre-check and the bot in
+    agreement for every provider.
+    """
+    return llamabot.model_supports_structured_output(copilot_bot_model_name(model))
+
+
+def structured_output_unsupported(model: str) -> HTTPException:
+    """Return the 400 for a model that cannot produce structured JSON output."""
+    return HTTPException(
+        status_code=400,
+        detail=(
+            f"Model {model} does not support structured JSON (response_schema). "
+            "Choose another model or provider."
+        ),
+    )
+
+
 def prepare_copilot_openai_request(
     kwargs: dict, model: str, api_key: str | None
 ) -> dict:
@@ -889,10 +961,7 @@ def prepare_copilot_openai_request(
             ),
         )
 
-    bare_model = model.split("/", 1)[1]
-    kwargs["model"] = (
-        f"responses/{bare_model}" if copilot_uses_responses_api(model) else bare_model
-    )
+    kwargs["model"] = copilot_bot_model_name(model)
     kwargs["custom_llm_provider"] = "openai"
     kwargs["base_url"] = GITHUB_COPILOT_API_BASE
     add_copilot_headers(kwargs, model)
@@ -2693,9 +2762,7 @@ async def summarize(request: SummarizeRequest):
     """
     inject_admin_credentials(request)
 
-    if not litellm.supports_response_schema(
-        model=request.model, custom_llm_provider=None
-    ):
+    if not model_supports_structured_output(request.model):
         raise HTTPException(
             status_code=400,
             detail=(
@@ -2949,9 +3016,7 @@ Examples:
 - User: "what are alternatives?" Context: "React framework..." → "React framework alternatives comparison" """  # noqa: E501
 
     try:
-        if not litellm.supports_response_schema(
-            model=request.model, custom_llm_provider=None
-        ):
+        if not model_supports_structured_output(request.model):
             raise HTTPException(
                 status_code=400,
                 detail=(
@@ -3252,9 +3317,9 @@ async def run_structured_string_list(
 ) -> list[str]:
     """Return a deduped list of strings using :class:`AsyncStructuredBot`.
 
-    Same pattern as :func:`run_structured_summarize`: no LiteLLM
-    ``supports_response_schema`` gate—StructuredBot + provider handle JSON
-    extraction; retries apply via ``num_attempts`` on the bot.
+    Same pattern as :func:`run_structured_summarize`: LlamaBot's own capability
+    check gates the model and a model it rejects becomes a 400; retries apply
+    via ``num_attempts`` on the bot.
     """
     prep = {
         "model": model,
@@ -3266,15 +3331,18 @@ async def run_structured_string_list(
     extras = copilot_extras_for_bot(prep)
     completion_kwargs = dict(extras)
     completion_kwargs["max_tokens"] = max_tokens
-    json_list_bot = AsyncStructuredBot(
-        system_prompt=system_prompt,
-        pydantic_model=JsonStringListOutput,
-        model_name=prep["model"],
-        temperature=temperature,
-        stream_target="none",
-        api_key=prep.get("api_key"),
-        **completion_kwargs,
-    )
+    try:
+        json_list_bot = AsyncStructuredBot(
+            system_prompt=system_prompt,
+            pydantic_model=JsonStringListOutput,
+            model_name=prep["model"],
+            temperature=temperature,
+            stream_target="none",
+            api_key=prep.get("api_key"),
+            **completion_kwargs,
+        )
+    except ValueError as exc:
+        raise structured_output_unsupported(model) from exc
 
     result = await json_list_bot(HumanMessage(content=user_prompt), num_attempts=5)
     if result is None:
