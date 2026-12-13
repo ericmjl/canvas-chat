@@ -18,7 +18,7 @@ app = modal.App("canvas-chat")
 
 # Define the image with all dependencies
 image = (
-    modal.Image.debian_slim(python_version="3.11")
+    modal.Image.debian_slim(python_version="3.13")
     .apt_install(
         "libreoffice-impress",
         "libreoffice-common",

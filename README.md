@@ -122,7 +122,7 @@ For contributors or local development:
 
 ### Prerequisites
 
-- Python 3.11+
+- Python 3.13–3.14 (the range `llamabot` supports)
 - [Pixi](https://pixi.sh) (recommended) or uv
 
 ### Setup

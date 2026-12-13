@@ -91,7 +91,7 @@ jobs:
               if: steps.check_release.outputs.already_released == 'false'
               uses: actions/setup-python@v7
               with:
-                  python-version: '3.12'
+                  python-version: '3.13'
 
             - name: Install uv
               if: steps.check_release.outputs.already_released == 'false'
