@@ -3,31 +3,16 @@
  *
  * Provides human/user message nodes in conversations.
  * Human nodes represent user input in the chat canvas.
- * They use default actions (REPLY, COPY) from BaseNode.
+ * They use default actions (REPLY, COPY) from BaseNode. Protocol behavior
+ * comes from the shared createNodeProtocolClass factory (node-protocols.js).
  */
-import { BaseNode } from '../node-protocols.js';
 import { NodeRegistry } from '../node-registry.js';
+import { createNodeProtocolClass } from '../node-protocols.js';
 
 /**
  * HumanNode - Protocol for user messages
  */
-class HumanNode extends BaseNode {
-    /**
-     * Get the type label for this node
-     * @returns {string}
-     */
-    getTypeLabel() {
-        return 'You';
-    }
-
-    /**
-     * Get the type icon for this node
-     * @returns {string}
-     */
-    getTypeIcon() {
-        return '💬';
-    }
-}
+const HumanNode = createNodeProtocolClass({ label: 'You', icon: '💬' });
 
 NodeRegistry.register({
     type: 'human',

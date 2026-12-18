@@ -3,39 +3,20 @@
  *
  * Provides summary nodes for AI-generated summaries.
  * Summary nodes display concise summaries of longer content.
+ * Protocol behavior comes from the shared createNodeProtocolClass factory
+ * (node-protocols.js).
  */
-
-import { BaseNode, Actions } from '../node-protocols.js';
 import { NodeRegistry } from '../node-registry.js';
+import { createNodeProtocolClass, Actions } from '../node-protocols.js';
 
 /**
  * SummaryNode - Protocol for AI-generated summaries
  */
-class SummaryNode extends BaseNode {
-    /**
-     * Display label shown in node header
-     * @returns {string}
-     */
-    getTypeLabel() {
-        return 'Summary';
-    }
-
-    /**
-     * Emoji icon for the node type
-     * @returns {string}
-     */
-    getTypeIcon() {
-        return '📋';
-    }
-
-    /**
-     * Action buttons for the summary node
-     * @returns {Array<string>}
-     */
-    getActions() {
-        return [Actions.REPLY, Actions.CREATE_FLASHCARDS, Actions.COPY];
-    }
-}
+const SummaryNode = createNodeProtocolClass({
+    label: 'Summary',
+    icon: '📋',
+    actions: [Actions.REPLY, Actions.CREATE_FLASHCARDS, Actions.COPY],
+});
 
 // Register the summary node type
 NodeRegistry.register({
