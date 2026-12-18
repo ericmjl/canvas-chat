@@ -365,46 +365,6 @@ class MatrixNode extends BaseNode {
     }
 
     /**
-     * Update node content from remote changes (for multiplayer sync).
-     * @param {Object} node - Updated node object
-     * @param {Canvas} canvas - Canvas instance for DOM manipulation
-     * @returns {boolean}
-     */
-    updateRemoteContent(node, canvas) {
-        const wrapper = canvas.nodeElements.get(node.id);
-        if (!wrapper || !node.cells) return false;
-
-        for (const [cellKey, cellData] of Object.entries(node.cells)) {
-            const [row, col] = cellKey.split('-').map(Number);
-            const cellEl = wrapper.querySelector(`.matrix-cell[data-row="${row}"][data-col="${col}"]`);
-            if (cellEl) {
-                if (cellData.content) {
-                    // Cell has content - update it
-                    const contentEl = cellEl.querySelector('.matrix-cell-content');
-                    if (contentEl) {
-                        contentEl.textContent = cellData.content;
-                    } else {
-                        // Create content element if it doesn't exist
-                        cellEl.innerHTML = `<div class="matrix-cell-content">${canvas.escapeHtml(cellData.content)}</div>`;
-                    }
-                    cellEl.classList.remove('empty');
-                    cellEl.classList.add('filled');
-                } else {
-                    // Cell is empty - show "+" button
-                    cellEl.classList.add('empty');
-                    cellEl.classList.remove('filled');
-                    cellEl.innerHTML = `
-                        <div class="matrix-cell-empty">
-                            <button class="matrix-cell-fill" title="Fill with concise AI evaluation">+</button>
-                        </div>
-                    `;
-                }
-            }
-        }
-        return true;
-    }
-
-    /**
      * Copy node content to clipboard.
      * Matrix nodes use markdown table format for easy sharing.
      *

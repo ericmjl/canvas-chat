@@ -87,6 +87,37 @@ class FileUploadHandlerPlugin {
     }
 
     /**
+     * Finish a multi-node data upload (Excel/Prism): verify at least one node
+     * was created, select and center the last one, persist the session, and
+     * show the "Click Analyze" hint.
+     *
+     * @param {Array<Object>} createdNodes - Nodes created during the upload
+     * @param {File} file - The uploaded file (used in hint text)
+     * @param {string} noun - Item noun for hint text ('sheet', 'table', ...)
+     * @param {string} emptyMessage - Error message when no nodes were created
+     * @returns {Object} The last created node
+     * @throws {Error} When createdNodes is empty
+     */
+    finishDataNodes(createdNodes, file, noun, emptyMessage) {
+        if (createdNodes.length === 0) {
+            throw new Error(emptyMessage);
+        }
+        const last = createdNodes[createdNodes.length - 1];
+        this.canvas.clearSelection();
+        this.canvas.selectNode(last.id);
+        this.saveSession();
+        this.updateEmptyState();
+        this.canvas.centerOnAnimated(last.position.x + 160, last.position.y + 100, 300);
+        const count = createdNodes.length;
+        this.showCanvasHint(
+            count === 1
+                ? `Loaded 1 ${noun} from ${file.name}. Click "Analyze" to write Python code.`
+                : `Loaded ${count} ${noun}s from ${file.name}. Click "Analyze" on a ${noun} to write Python code.`
+        );
+        return last;
+    }
+
+    /**
      * Update node content after processing
      * Helper method for subclasses
      *

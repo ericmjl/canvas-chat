@@ -65,20 +65,6 @@ export class GitRepoFeature extends FeaturePlugin {
     }
 
     /**
-     * Check if URL is a git repository URL
-     * @param {string} _url - URL to check (unused, deprecated)
-     * @returns {boolean} True if URL matches git repository patterns
-     */
-    // Note: isGitRepositoryUrl is no longer used - URL routing is handled by backend UrlFetchRegistry
-    // This method is kept for backward compatibility but should not be called
-    isGitRepositoryUrl(_url) {
-        // Deprecated: URL routing is now handled by backend UrlFetchRegistry
-        // This method may be removed in the future
-        console.warn('[GitRepoFeature] isGitRepositoryUrl() is deprecated - use backend routing instead');
-        return false;
-    }
-
-    /**
      * Extract git host from URL
      * @param {string} url - Git repository URL
      * @returns {string|null} Host (e.g., 'github.com') or null
