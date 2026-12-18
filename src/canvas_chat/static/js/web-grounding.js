@@ -40,9 +40,12 @@ export async function deriveSearchQuery(question, contextString, buildLLMRequest
 /**
  * Run a web search using Exa (if key present) or DuckDuckGo.
  * @param {string} query - Search query string
+ * @param {Object} [options] - Result-count overrides
+ * @param {number} [options.numResults=5] - Exa num_results
+ * @param {number} [options.maxResults=10] - DDG max_results
  * @returns {Promise<Array<{title: string, url: string, snippet: string}>>} Deduplicated results by url
  */
-export async function runWebSearch(query) {
+export async function runWebSearch(query, { numResults = 5, maxResults = 10 } = {}) {
     const hasExa = storage.hasExaApiKey();
     const exaKey = hasExa ? storage.getExaApiKey() : null;
 
@@ -55,7 +58,7 @@ export async function runWebSearch(query) {
                 body: JSON.stringify({
                     query: query,
                     api_key: exaKey,
-                    num_results: 5,
+                    num_results: numResults,
                 }),
             });
         } else {
@@ -64,7 +67,7 @@ export async function runWebSearch(query) {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     query: query,
-                    max_results: 10,
+                    max_results: maxResults,
                 }),
             });
         }

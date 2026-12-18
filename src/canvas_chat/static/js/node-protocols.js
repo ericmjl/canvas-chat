@@ -758,6 +758,32 @@ if (typeof window !== 'undefined') {
 }
 
 // =============================================================================
+// Shared media-embed helpers
+// =============================================================================
+
+/**
+ * Render the standard embedded YouTube iframe used by YouTube nodes and
+ * fetched-page nodes that detected a video.
+ *
+ * @param {string} videoId - Raw YouTube video ID
+ * @returns {string} HTML string with the embed iframe
+ */
+function youtubeEmbedHtml(videoId) {
+    const embedUrl = `https://www.youtube.com/embed/${videoId}`;
+    return `
+                <div class="youtube-embed-container youtube-embed-main">
+                    <iframe
+                        src="${embedUrl}"
+                        frameborder="0"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        allowfullscreen
+                        class="youtube-embed-iframe"
+                    ></iframe>
+                </div>
+            `;
+}
+
+// =============================================================================
 // Shared tabular-data-node behavior (CSV, Excel, Prism)
 // =============================================================================
 
@@ -877,5 +903,6 @@ export {
     renderDataNodeHtml,
     STREAMING_RESPONSE_SPEC,
     validateNodeProtocol,
-    wrapNode
+    wrapNode,
+    youtubeEmbedHtml
 };
