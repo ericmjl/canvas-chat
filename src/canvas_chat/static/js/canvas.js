@@ -1473,18 +1473,6 @@ class Canvas {
     }
 
     /**
-     * Center on a specific position (instant)
-     * @param x
-     * @param y
-     */
-    centerOn(x, y) {
-        const rect = this.container.getBoundingClientRect();
-        this.viewBox.x = x - rect.width / this.scale / 2;
-        this.viewBox.y = y - rect.height / this.scale / 2;
-        this.updateViewBox();
-    }
-
-    /**
      * Smoothly animate to center on a specific position
      * @param x
      * @param y
@@ -1514,26 +1502,6 @@ class Canvas {
         };
 
         requestAnimationFrame(animate);
-    }
-
-    /**
-     * Pan to center a specific node in the viewport (instant)
-     * @param nodeId
-     */
-    panToNode(nodeId) {
-        const wrapper = this.nodeElements.get(nodeId);
-        if (!wrapper) return;
-
-        const x = parseFloat(wrapper.getAttribute('x'));
-        const y = parseFloat(wrapper.getAttribute('y'));
-        const width = parseFloat(wrapper.getAttribute('width')) || 420;
-        const height = parseFloat(wrapper.getAttribute('height')) || 200;
-
-        // Center on the node's center point
-        const centerX = x + width / 2;
-        const centerY = y + height / 2;
-
-        this.centerOn(centerX, centerY);
     }
 
     /**
@@ -2348,71 +2316,6 @@ class Canvas {
     }
 
     /**
-     * Animate output panel expand/collapse
-     * @param {string} nodeId - The code node ID
-     * @param {boolean} expand - True to expand, false to collapse
-     * @param {Function} onComplete - Callback when animation completes
-     */
-    animateOutputPanel(nodeId, expand, onComplete) {
-        const panelWrapper = this.outputPanels.get(nodeId);
-        if (!panelWrapper) {
-            onComplete?.();
-            return;
-        }
-
-        const _panelDiv = panelWrapper.querySelector('.code-output-panel');
-        const _panelInner = panelWrapper.querySelector('.code-output-panel-inner');
-        const panelBody = panelWrapper.querySelector('.code-output-panel-body');
-
-        const panelOverlap = 10;
-        const collapsedHeight = 24;
-        const fullHeight = parseFloat(panelWrapper.getAttribute('data-panel-height')) || 200;
-
-        const duration = 250; // ms
-        const startTime = performance.now();
-        const startHeight = parseFloat(panelWrapper.getAttribute('height'));
-        const targetHeight = expand ? fullHeight + panelOverlap : collapsedHeight + panelOverlap;
-
-        // Show body immediately when expanding (so it's visible during animation)
-        if (expand && panelBody) {
-            panelBody.style.display = '';
-            panelBody.style.opacity = '0';
-        }
-
-        const animate = (currentTime) => {
-            const elapsed = currentTime - startTime;
-            const progress = Math.min(elapsed / duration, 1);
-
-            // Ease out cubic
-            const eased = 1 - Math.pow(1 - progress, 3);
-
-            const currentHeight = startHeight + (targetHeight - startHeight) * eased;
-            panelWrapper.setAttribute('height', currentHeight);
-
-            // Animate body opacity
-            if (panelBody) {
-                if (expand) {
-                    panelBody.style.opacity = eased;
-                } else {
-                    panelBody.style.opacity = 1 - eased;
-                }
-            }
-
-            if (progress < 1) {
-                requestAnimationFrame(animate);
-            } else {
-                // Animation complete
-                if (!expand && panelBody) {
-                    panelBody.style.display = 'none';
-                }
-                onComplete?.();
-            }
-        };
-
-        requestAnimationFrame(animate);
-    }
-
-    /**
      * Update output panel content without full re-render
      * @param {string} nodeId - The node ID
      * @param {Object} node - The updated node object
@@ -2488,40 +2391,6 @@ class Canvas {
             this.updateOutputPanelContent(nodeId, node);
         } else {
             this.renderOutputPanel(node, wrapper);
-        }
-    }
-
-    /**
-     * Update output panel toggle button state
-     * @param {string} nodeId - The node ID
-     * @param {boolean} expanded - Whether panel is expanded
-     */
-    updateOutputToggleButton(nodeId, expanded) {
-        const panelWrapper = this.outputPanels.get(nodeId);
-        if (!panelWrapper) return;
-
-        const toggleBtn = panelWrapper.querySelector('.code-output-toggle');
-        const footer = panelWrapper.querySelector('.code-output-panel-footer');
-
-        if (toggleBtn) {
-            toggleBtn.textContent = expanded ? '▲' : '▼';
-            toggleBtn.title = expanded ? 'Collapse output' : 'Expand output';
-        }
-
-        // Add/remove resize handle based on expanded state
-        if (footer) {
-            const existingHandle = footer.querySelector('.code-output-resize-handle');
-            if (expanded && !existingHandle) {
-                const handle = document.createElement('div');
-                handle.className = 'code-output-resize-handle';
-                handle.title = 'Drag to resize';
-                footer.appendChild(handle);
-
-                // Setup resize event listener on the new handle
-                this.setupResizeHandle(handle, panelWrapper, this.graph.getNode(nodeId));
-            } else if (!expanded && existingHandle) {
-                existingHandle.remove();
-            }
         }
     }
 
@@ -4209,20 +4078,6 @@ class Canvas {
     }
 
     /**
-     * Remove a virtual collapsed-path edge.
-     * @param {string} sourceId - The collapsed node ID
-     * @param {string} targetId - The visible descendant node ID
-     */
-    removeCollapsedPathEdge(sourceId, targetId) {
-        const virtualEdgeId = `collapsed-path-${sourceId}-${targetId}`;
-        const existing = this.edgeElements.get(virtualEdgeId);
-        if (existing) {
-            existing.remove();
-            this.edgeElements.delete(virtualEdgeId);
-        }
-    }
-
-    /**
      * Remove all virtual collapsed-path edges.
      */
     removeAllCollapsedPathEdges() {
@@ -4408,24 +4263,6 @@ class Canvas {
                     path.setAttribute('d', d);
                 }
             }
-        }
-    }
-
-    /**
-     * Start resizing the index column in a matrix node
-     * @deprecated Use protocol.handleCustomResize() instead
-     * This method is kept for backwards compatibility but delegates to the protocol.
-     * @param {MouseEvent} e - The mousedown event
-     * @param {string} nodeId - The matrix node's ID
-     * @param {HTMLElement} _nodeDiv - The node's DOM element
-     */
-    startIndexColResize(e, nodeId, _nodeDiv) {
-        const node = this.graph?.getNode(nodeId);
-        if (!node) return;
-
-        const wrapped = wrapNode(node);
-        if (wrapped.handleCustomResize) {
-            wrapped.handleCustomResize(e, nodeId, this);
         }
     }
 
