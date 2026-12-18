@@ -9,7 +9,6 @@ import logging
 import traceback
 
 from fastapi import HTTPException
-from llamabot import AsyncStructuredBot
 from llamabot.components.messages import HumanMessage
 from pydantic import BaseModel, Field
 from sse_starlette.sse import EventSourceResponse
@@ -64,12 +63,10 @@ def register_endpoints(app):
         Returns two lists: one for rows, one for columns (max 10 each).
         """
         from canvas_chat.app import (
-            copilot_extras_for_bot,
-            extract_provider,
+            _make_async_bot,
             get_api_key_for_provider,
             inject_admin_credentials,
             model_supports_structured_output,
-            prepare_copilot_openai_request,
         )
 
         inject_admin_credentials(request)
@@ -80,8 +77,6 @@ def register_endpoints(app):
             f"total length={len(combined_content)}, "
             f"context={request.context[:50]}..."
         )
-
-        provider = extract_provider(request.model)
 
         system_prompt = f"""The user wants to create a matrix/table for: {request.context}
 
@@ -106,7 +101,7 @@ Example 2: "1. GitHub Copilot: $10/month... 2. Tabnine: Free tier available..."
 Example 2 output: {{"rows": ["GitHub Copilot", "Tabnine"], "columns": ["Price", "Features", "Python Support"]}}"""  # noqa: E501
 
         try:
-            api_key = get_api_key_for_provider(provider, request.api_key)
+            api_key = get_api_key_for_provider(request.api_key)
 
             if not model_supports_structured_output(request.model):
                 raise HTTPException(
@@ -118,22 +113,13 @@ Example 2 output: {{"rows": ["GitHub Copilot", "Tabnine"], "columns": ["Price", 
                     ),
                 )
 
-            prep = {
-                "model": request.model,
-                "messages": [],
-                "api_key": api_key,
-                "base_url": request.base_url,
-            }
-            prep = prepare_copilot_openai_request(prep, request.model, api_key)
-            extras = copilot_extras_for_bot(prep)
-            parse_lists_bot = AsyncStructuredBot(
+            parse_lists_bot = _make_async_bot(
                 system_prompt=system_prompt,
                 pydantic_model=MatrixTwoListsOutput,
-                model_name=prep["model"],
+                model=request.model,
+                api_key=api_key,
+                base_url=request.base_url,
                 temperature=0.3,
-                stream_target="none",
-                api_key=prep.get("api_key"),
-                **extras,
             )
 
             result = await parse_lists_bot(
@@ -162,10 +148,8 @@ Example 2 output: {{"rows": ["GitHub Copilot", "Tabnine"], "columns": ["Price", 
         """
         from canvas_chat.app import (
             _stream_text_deltas_async_simple_bot,
-            extract_provider,
             get_api_key_for_provider,
             inject_admin_credentials,
-            prepare_copilot_openai_request,
         )
 
         inject_admin_credentials(request)
@@ -174,8 +158,6 @@ Example 2 output: {{"rows": ["GitHub Copilot", "Tabnine"], "columns": ["Price", 
             f"Matrix fill request: row_item={request.row_item[:50]}..., "
             f"col_item={request.col_item[:50]}..."
         )
-
-        provider = extract_provider(request.model)
 
         async def generate():
             try:
@@ -202,22 +184,14 @@ intersection of these two items. Do not repeat the item names in your response
                     }
                 )
 
-                kwargs = {
-                    "model": request.model,
-                    "temperature": 0.5,
-                }
-
-                api_key = get_api_key_for_provider(provider, request.api_key)
-                if api_key:
-                    kwargs["api_key"] = api_key
-
-                if request.base_url:
-                    kwargs["base_url"] = request.base_url
-
-                kwargs = prepare_copilot_openai_request(kwargs, request.model, api_key)
+                api_key = get_api_key_for_provider(request.api_key)
 
                 async for content in _stream_text_deltas_async_simple_bot(
-                    messages, kwargs, temperature=0.5
+                    messages,
+                    model=request.model,
+                    api_key=api_key,
+                    base_url=request.base_url,
+                    temperature=0.5,
                 ):
                     yield {"event": "message", "data": content}
 

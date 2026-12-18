@@ -38,7 +38,6 @@ from fastapi import (
     FastAPI,
     File,
     HTTPException,
-    Request,
     UploadFile,
     WebSocket,
     WebSocketDisconnect,
@@ -256,7 +255,7 @@ app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
 @app.get("/health")
-async def health_check(request: Request):
+async def health_check():
     """Simple health check endpoint used by CI to verify deployment.
 
     Returns a short JSON payload with status and optional service info.
@@ -528,26 +527,15 @@ async def run_structured_summarize(
     """
     full_system = (system_prompt or _SUMMARIZE_DEFAULT_SYSTEM) + _SUMMARIZE_SCHEMA_HINT
 
-    prep = {
-        "model": model,
-        "messages": [],
-        "api_key": api_key,
-        "base_url": base_url,
-    }
-    prep = prepare_copilot_openai_request(prep, model, api_key)
-    extras = copilot_extras_for_bot(prep)
-    completion_kwargs = dict(extras)
-    if max_tokens is not None:
-        completion_kwargs["max_tokens"] = max_tokens
     try:
-        bot = AsyncStructuredBot(
+        bot = _make_async_bot(
             system_prompt=full_system,
             pydantic_model=SummarizeOutput,
-            model_name=prep["model"],
+            model=model,
+            api_key=api_key,
+            base_url=base_url,
             temperature=temperature,
-            stream_target="none",
-            api_key=prep.get("api_key"),
-            **completion_kwargs,
+            max_tokens=max_tokens,
         )
     except ValueError as exc:
         raise structured_output_unsupported(model) from exc
@@ -813,7 +801,7 @@ MODEL_REGISTRY: list[dict] = [
 ]
 
 
-def get_api_key_for_provider(provider: str, request_key: str | None) -> str | None:
+def get_api_key_for_provider(request_key: str | None) -> str | None:
     """Get API key from request or fall back to environment."""
     if request_key:
         return request_key
@@ -980,30 +968,67 @@ def copilot_extras_for_bot(prepared: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def _make_async_bot(
+    *,
+    system_prompt: str,
+    model: str,
+    api_key: str | None,
+    base_url: str | None,
+    temperature: float,
+    max_tokens: int | None = None,
+    pydantic_model: type[BaseModel] | None = None,
+) -> AsyncSimpleBot | AsyncStructuredBot:
+    """Build a bot with the shared Copilot request preparation applied.
+
+    Every bot in this app is constructed through
+    :func:`prepare_copilot_openai_request` and :func:`copilot_extras_for_bot`
+    (see AGENTS.md, 2026-12-12). Pass ``pydantic_model`` to get an
+    :class:`AsyncStructuredBot`; omit it for an :class:`AsyncSimpleBot`.
+    """
+    prepared = {
+        "model": model,
+        "messages": [],
+        "api_key": api_key,
+        "base_url": base_url,
+    }
+    prepared = prepare_copilot_openai_request(prepared, model, api_key)
+    completion_kwargs = dict(copilot_extras_for_bot(prepared))
+    if max_tokens is not None:
+        completion_kwargs["max_tokens"] = max_tokens
+    bot_kwargs: dict[str, Any] = {
+        "system_prompt": system_prompt,
+        "model_name": prepared["model"],
+        "temperature": temperature,
+        "stream_target": "none",
+        "api_key": prepared.get("api_key"),
+        **completion_kwargs,
+    }
+    if pydantic_model is not None:
+        return AsyncStructuredBot(pydantic_model=pydantic_model, **bot_kwargs)
+    return AsyncSimpleBot(**bot_kwargs)
+
+
 async def _stream_text_deltas_async_simple_bot(
     messages: list[dict[str, Any]],
-    prepared: dict[str, Any],
+    *,
+    model: str,
+    api_key: str | None,
+    base_url: str | None,
     temperature: float,
 ) -> AsyncGenerator[str, None]:
     """Stream assistant text deltas via :class:`~llamabot.bot.simplebot.AsyncSimpleBot`.
 
-    ``prepared`` must be the return value of :func:`prepare_copilot_openai_request`.
+    Built through :func:`_make_async_bot`, so Copilot request preparation is applied.
     """
     system_prompt, rest = dict_messages_to_system_and_rest(messages)
     if not rest:
         rest = [HumanMessage(content="")]
-    extras = copilot_extras_for_bot(prepared)
-    completion_kwargs = dict(extras)
-    mt = prepared.get("max_tokens")
-    if mt is not None:
-        completion_kwargs["max_tokens"] = mt
-    bot = AsyncSimpleBot(
+    bot = _make_async_bot(
         system_prompt=system_prompt,
-        model_name=prepared["model"],
+        model=model,
+        api_key=api_key,
+        base_url=base_url,
         temperature=temperature,
-        stream_target="none",
-        api_key=prepared.get("api_key"),
-        **completion_kwargs,
     )
     async for delta in bot.stream_async(*rest):
         if delta:
@@ -3028,24 +3053,14 @@ Examples:
             f"User query: {request.user_query}\n\nContext:\n{request.context[:2000]}"
         )
 
-        prep = {
-            "model": request.model,
-            "messages": [],
-            "api_key": request.api_key,
-            "base_url": request.base_url,
-        }
-        prep = prepare_copilot_openai_request(prep, request.model, request.api_key)
-        extras = copilot_extras_for_bot(prep)
-        completion_kwargs = dict(extras)
-        completion_kwargs["max_tokens"] = 150
-        refine_query_bot = AsyncStructuredBot(
+        refine_query_bot = _make_async_bot(
             system_prompt=system_prompt,
             pydantic_model=RefinedQueryOutput,
-            model_name=prep["model"],
+            model=request.model,
+            api_key=request.api_key,
+            base_url=request.base_url,
             temperature=0.3,
-            stream_target="none",
-            api_key=prep.get("api_key"),
-            **completion_kwargs,
+            max_tokens=150,
         )
 
         logger.info(f"Using structured generation for model {request.model}")
@@ -3320,25 +3335,15 @@ async def run_structured_string_list(
     check gates the model and a model it rejects becomes a 400; retries apply
     via ``num_attempts`` on the bot.
     """
-    prep = {
-        "model": model,
-        "messages": [],
-        "api_key": api_key,
-        "base_url": base_url,
-    }
-    prep = prepare_copilot_openai_request(prep, model, api_key)
-    extras = copilot_extras_for_bot(prep)
-    completion_kwargs = dict(extras)
-    completion_kwargs["max_tokens"] = max_tokens
     try:
-        json_list_bot = AsyncStructuredBot(
+        json_list_bot = _make_async_bot(
             system_prompt=system_prompt,
             pydantic_model=JsonStringListOutput,
-            model_name=prep["model"],
+            model=model,
+            api_key=api_key,
+            base_url=base_url,
             temperature=temperature,
-            stream_target="none",
-            api_key=prep.get("api_key"),
-            **completion_kwargs,
+            max_tokens=max_tokens,
         )
     except ValueError as exc:
         raise structured_output_unsupported(model) from exc
@@ -3976,8 +3981,6 @@ async def generate_title(request: GenerateTitleRequest):
 
     logger.info(f"Generate title request: content length={len(request.content)}")
 
-    provider = extract_provider(request.model)
-
     system_prompt = (
         """Generate a short, descriptive title for a conversation/session """
         """based on the content provided.
@@ -3999,25 +4002,15 @@ Examples of good titles:
     )
 
     try:
-        api_key = get_api_key_for_provider(provider, request.api_key)
+        api_key = get_api_key_for_provider(request.api_key)
 
-        prepared = {
-            "model": request.model,
-            "messages": [],
-            "api_key": api_key,
-            "base_url": request.base_url,
-        }
-        prepared = prepare_copilot_openai_request(prepared, request.model, api_key)
-        extras = copilot_extras_for_bot(prepared)
-        completion_kwargs = dict(extras)
-        completion_kwargs["max_tokens"] = 50
-        title_bot = AsyncSimpleBot(
+        title_bot = _make_async_bot(
             system_prompt=system_prompt,
-            model_name=prepared["model"],
+            model=request.model,
+            api_key=api_key,
+            base_url=request.base_url,
             temperature=0.7,
-            stream_target="none",
-            api_key=prepared.get("api_key"),
-            **completion_kwargs,
+            max_tokens=50,
         )
 
         out = await title_bot(
@@ -4053,8 +4046,6 @@ async def generate_summary(request: GenerateSummaryRequest):
 
     logger.info(f"Generate summary request: content length={len(request.content)}")
 
-    provider = extract_provider(request.model)
-
     system_prompt = (
         """Generate a very short summary (5-10 words) """
         """for the following content.
@@ -4075,25 +4066,15 @@ Examples:
     )
 
     try:
-        api_key = get_api_key_for_provider(provider, request.api_key)
+        api_key = get_api_key_for_provider(request.api_key)
 
-        prepared = {
-            "model": request.model,
-            "messages": [],
-            "api_key": api_key,
-            "base_url": request.base_url,
-        }
-        prepared = prepare_copilot_openai_request(prepared, request.model, api_key)
-        extras = copilot_extras_for_bot(prepared)
-        completion_kwargs = dict(extras)
-        completion_kwargs["max_tokens"] = 30
-        node_summary_bot = AsyncSimpleBot(
+        node_summary_bot = _make_async_bot(
             system_prompt=system_prompt,
-            model_name=prepared["model"],
+            model=request.model,
+            api_key=api_key,
+            base_url=request.base_url,
             temperature=0.5,
-            stream_target="none",
-            api_key=prepared.get("api_key"),
-            **completion_kwargs,
+            max_tokens=30,
         )
 
         out = await node_summary_bot(
@@ -4202,22 +4183,14 @@ async def stream_single_opinion(
         # Add the question
         messages.append({"role": "user", "content": question})
 
-        kwargs = {
-            "model": model,
-            "temperature": 0.7,
-        }
-
-        if api_key:
-            kwargs["api_key"] = api_key
-        if base_url:
-            kwargs["base_url"] = base_url
-
-        kwargs = prepare_copilot_openai_request(kwargs, model, api_key)
-
         full_content = ""
 
         async for content in _stream_text_deltas_async_simple_bot(
-            messages, kwargs, temperature=0.7
+            messages,
+            model=model,
+            api_key=api_key,
+            base_url=base_url,
+            temperature=0.7,
         ):
             full_content += content
             await queue.put(
@@ -4292,22 +4265,14 @@ Please review and rank these opinions.""",
             },
         ]
 
-        kwargs = {
-            "model": reviewer_model,
-            "temperature": 0.5,
-        }
-
-        if api_key:
-            kwargs["api_key"] = api_key
-        if base_url:
-            kwargs["base_url"] = base_url
-
-        kwargs = prepare_copilot_openai_request(kwargs, reviewer_model, api_key)
-
         full_content = ""
 
         async for content in _stream_text_deltas_async_simple_bot(
-            messages, kwargs, temperature=0.5
+            messages,
+            model=reviewer_model,
+            api_key=api_key,
+            base_url=base_url,
+            temperature=0.5,
         ):
             full_content += content
             await queue.put(
@@ -4554,24 +4519,14 @@ Provide your own assessment of the most accurate and helpful response."""
                 {"role": "user", "content": synthesis_prompt},
             ]
 
-            kwargs = {
-                "model": request.chairman_model,
-                "temperature": 0.5,
-            }
-
-            if chairman_api_key:
-                kwargs["api_key"] = chairman_api_key
-            if request.base_url:
-                kwargs["base_url"] = request.base_url
-
-            kwargs = prepare_copilot_openai_request(
-                kwargs, request.chairman_model, chairman_api_key
-            )
-
             synthesis_content = ""
 
             async for content in _stream_text_deltas_async_simple_bot(
-                synthesis_messages, kwargs, temperature=0.5
+                synthesis_messages,
+                model=request.chairman_model,
+                api_key=chairman_api_key,
+                base_url=request.base_url,
+                temperature=0.5,
             ):
                 synthesis_content += content
                 yield {
