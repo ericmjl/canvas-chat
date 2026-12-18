@@ -9,11 +9,8 @@ Returns SSE stream of generated code tokens.
 import logging
 import traceback
 
-from fastapi import Request
 from pydantic import BaseModel
 from sse_starlette.sse import EventSourceResponse
-
-from canvas_chat.file_upload_handler_plugin import FileUploadHandlerPlugin
 
 logger = logging.getLogger(__name__)
 
@@ -60,7 +57,7 @@ def register_endpoints(app):
 
     # Define the endpoint inline to access request models
     @app.post("/api/generate-code")
-    async def generate_code(request: GenerateCodeRequest, http_request: Request):
+    async def generate_code(request: GenerateCodeRequest):
         """
         Generate Python code based on natural language prompt with DataFrame
         and conversation context.
@@ -202,19 +199,3 @@ def register_endpoints(app):
             raise HTTPException(status_code=500, detail=str(e)) from e
 
     logger.info("Code generation endpoint registered via plugin")
-
-
-# =============================================================================
-# Plugin Registration (for file upload handlers)
-# =============================================================================
-
-
-class CodeGenerationHandler(FileUploadHandlerPlugin):
-    """Handler for code-related file operations (placeholder)."""
-
-    async def process_file(self, file_bytes: bytes, filename: str) -> dict:
-        """Code generation is handled via API, not file upload."""
-        raise NotImplementedError("Code generation is handled via /api/generate-code")
-
-
-logger.info("Code generation handler plugin loaded")

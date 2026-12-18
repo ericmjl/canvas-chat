@@ -72,7 +72,6 @@ from canvas_chat.plugins import (
     git_repo_handler,  # noqa: F401
     matrix_handler,  # noqa: F401
     pdf_handler,  # noqa: F401
-    pdf_url_handler,  # noqa: F401
     pptx_endpoints,  # noqa: F401
     pptx_handler,  # noqa: F401
     youtube_handler,  # noqa: F401

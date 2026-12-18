@@ -417,6 +417,17 @@ class GitRepoHandler(UrlFetchHandlerPlugin):
             files_by_dir = {}
             root_files = []
 
+            def add_to_group(path: str, content, status: str, lang) -> None:
+                """Record one file entry under its directory group (or the root)."""
+                dir_path = str(Path(path).parent)
+                entry = (path, content, status, lang)
+                if dir_path == "." or dir_path == "":
+                    root_files.append(entry)
+                else:
+                    if dir_path not in files_by_dir:
+                        files_by_dir[dir_path] = []
+                    files_by_dir[dir_path].append(entry)
+
             for file_path_str in file_paths:
                 # Normalize path to prevent duplication issues
                 # Remove any leading slashes and normalize separators
@@ -448,15 +459,7 @@ class GitRepoHandler(UrlFetchHandlerPlugin):
                     }
 
                     # Still add to appropriate group for error display
-                    dir_path = str(Path(normalized_path).parent)
-                    if dir_path == "." or dir_path == "":
-                        root_files.append((normalized_path, None, "not_found", None))
-                    else:
-                        if dir_path not in files_by_dir:
-                            files_by_dir[dir_path] = []
-                        files_by_dir[dir_path].append(
-                            (normalized_path, None, "not_found", None)
-                        )
+                    add_to_group(normalized_path, None, "not_found", None)
                     continue
 
                 try:
@@ -472,17 +475,7 @@ class GitRepoHandler(UrlFetchHandlerPlugin):
                                 "status": "error",
                                 "error": "File too large (max 5MB)",
                             }
-                            dir_path = str(Path(normalized_path).parent)
-                            if dir_path == "." or dir_path == "":
-                                root_files.append(
-                                    (normalized_path, None, "error", None)
-                                )
-                            else:
-                                if dir_path not in files_by_dir:
-                                    files_by_dir[dir_path] = []
-                                files_by_dir[dir_path].append(
-                                    (normalized_path, None, "error", None)
-                                )
+                            add_to_group(normalized_path, None, "error", None)
                         else:
                             # Resize image if needed
                             resized_bytes = _resize_image(file_bytes)
@@ -510,18 +503,8 @@ class GitRepoHandler(UrlFetchHandlerPlugin):
                             }
                             # Add placeholder to content
                             # (no actual code content for images)
-                            dir_path = str(Path(normalized_path).parent)
                             placeholder = f"[Image: {normalized_path}]"
-                            if dir_path == "." or dir_path == "":
-                                root_files.append(
-                                    (normalized_path, placeholder, "success", None)
-                                )
-                            else:
-                                if dir_path not in files_by_dir:
-                                    files_by_dir[dir_path] = []
-                                files_by_dir[dir_path].append(
-                                    (normalized_path, placeholder, "success", None)
-                                )
+                            add_to_group(normalized_path, placeholder, "success", None)
 
                     # Handle SVGs (sanitize and send as text for native rendering)
                     elif file_ext in IMAGE_SVG_EXTENSIONS:
@@ -535,17 +518,9 @@ class GitRepoHandler(UrlFetchHandlerPlugin):
                                     "lang": "xml",
                                     "status": "success",
                                 }
-                                dir_path = str(Path(normalized_path).parent)
-                                if dir_path == "." or dir_path == "":
-                                    root_files.append(
-                                        (normalized_path, svg_content, "success", "xml")
-                                    )
-                                else:
-                                    if dir_path not in files_by_dir:
-                                        files_by_dir[dir_path] = []
-                                    files_by_dir[dir_path].append(
-                                        (normalized_path, svg_content, "success", "xml")
-                                    )
+                                add_to_group(
+                                    normalized_path, svg_content, "success", "xml"
+                                )
                             else:
                                 # Successfully sanitized, mark as SVG for native
                                 # rendering
@@ -557,18 +532,10 @@ class GitRepoHandler(UrlFetchHandlerPlugin):
                                 }
                                 # Add placeholder to content
                                 # (no actual code content for SVGs)
-                                dir_path = str(Path(normalized_path).parent)
                                 placeholder = f"[SVG: {normalized_path}]"
-                                if dir_path == "." or dir_path == "":
-                                    root_files.append(
-                                        (normalized_path, placeholder, "success", None)
-                                    )
-                                else:
-                                    if dir_path not in files_by_dir:
-                                        files_by_dir[dir_path] = []
-                                    files_by_dir[dir_path].append(
-                                        (normalized_path, placeholder, "success", None)
-                                    )
+                                add_to_group(
+                                    normalized_path, placeholder, "success", None
+                                )
                         except Exception as e:
                             logger.warning(f"Failed to read SVG {file_path}: {e}")
                             files_data[file_path_str] = {
@@ -576,17 +543,7 @@ class GitRepoHandler(UrlFetchHandlerPlugin):
                                 "lang": None,
                                 "status": "error",
                             }
-                            dir_path = str(Path(normalized_path).parent)
-                            if dir_path == "." or dir_path == "":
-                                root_files.append(
-                                    (normalized_path, None, "error", None)
-                                )
-                            else:
-                                if dir_path not in files_by_dir:
-                                    files_by_dir[dir_path] = []
-                                files_by_dir[dir_path].append(
-                                    (normalized_path, None, "error", None)
-                                )
+                            add_to_group(normalized_path, None, "error", None)
 
                     # Handle regular text files
                     else:
@@ -606,17 +563,7 @@ class GitRepoHandler(UrlFetchHandlerPlugin):
                         }
 
                         # Group by directory
-                        dir_path = str(Path(normalized_path).parent)
-                        if dir_path == "." or dir_path == "":
-                            root_files.append(
-                                (file_path_str, file_content, "success", lang)  # noqa: E501
-                            )
-                        else:
-                            if dir_path not in files_by_dir:
-                                files_by_dir[dir_path] = []
-                            files_by_dir[dir_path].append(
-                                (file_path_str, file_content, "success", lang)  # noqa: E501
-                            )
+                        add_to_group(file_path_str, file_content, "success", lang)
 
                 except PermissionError as e:
                     logger.warning(f"Permission denied reading {file_path}: {e}")
@@ -626,17 +573,7 @@ class GitRepoHandler(UrlFetchHandlerPlugin):
                         "lang": None,
                         "status": "permission_denied",
                     }
-                    dir_path = str(Path(normalized_path).parent)
-                    if dir_path == "." or dir_path == "":
-                        root_files.append(
-                            (normalized_path, None, "permission_denied", None)
-                        )
-                    else:
-                        if dir_path not in files_by_dir:
-                            files_by_dir[dir_path] = []
-                        files_by_dir[dir_path].append(
-                            (normalized_path, None, "permission_denied", None)
-                        )
+                    add_to_group(normalized_path, None, "permission_denied", None)
                 except Exception as e:
                     logger.warning(f"Failed to read {file_path}: {e}")
                     # Store error state for drawer
@@ -645,43 +582,30 @@ class GitRepoHandler(UrlFetchHandlerPlugin):
                         "lang": None,
                         "status": "error",
                     }
-                    dir_path = str(Path(normalized_path).parent)
-                    if dir_path == "." or dir_path == "":
-                        root_files.append((normalized_path, None, "error", None))
-                    else:
-                        if dir_path not in files_by_dir:
-                            files_by_dir[dir_path] = []
-                        files_by_dir[dir_path].append(
-                            (normalized_path, None, "error", None)
+                    add_to_group(normalized_path, None, "error", None)
+
+            def render_file_entry(path: str, content, status: str, lang) -> None:
+                """Append one file's markdown block to content_parts."""
+                if status == "not_found":
+                    content_parts.append(f"### {path}\n\n*File not found*\n\n")
+                elif status == "permission_denied":
+                    content_parts.append(f"### {path}\n\n*Permission denied*\n\n")
+                elif status == "error":
+                    content_parts.append(f"### {path}\n\n*Failed to read file*\n\n")
+                else:  # success
+                    if lang:
+                        content_parts.append(
+                            f"### {path}\n\n```{lang}\n{content}\n```\n\n"
                         )
+                    else:
+                        content_parts.append(f"### {path}\n\n```\n{content}\n```\n\n")
 
             # Render files grouped by directory
             # Root files first
             if root_files:
                 content_parts.append("## Root Files\n\n")
-                for file_path_str, file_content, status, lang in root_files:
-                    if status == "not_found":
-                        content_parts.append(
-                            f"### {file_path_str}\n\n*File not found*\n\n"
-                        )
-                    elif status == "permission_denied":
-                        content_parts.append(
-                            f"### {file_path_str}\n\n*Permission denied*\n\n"
-                        )
-                    elif status == "error":
-                        content_parts.append(
-                            f"### {file_path_str}\n\n*Failed to read file*\n\n"
-                        )
-                    else:  # success
-                        if lang:
-                            content_parts.append(
-                                f"### {file_path_str}\n\n"
-                                f"```{lang}\n{file_content}\n```\n\n"
-                            )
-                        else:
-                            content_parts.append(
-                                f"### {file_path_str}\n\n```\n{file_content}\n```\n\n"
-                            )
+                for path, content, status, lang in root_files:
+                    render_file_entry(path, content, status, lang)
 
             # Then directories (sorted)
             for dir_path in sorted(files_by_dir.keys()):
@@ -694,29 +618,8 @@ class GitRepoHandler(UrlFetchHandlerPlugin):
                         f"selected*\n\n"
                     )
 
-                for file_path_str, file_content, status, lang in files:
-                    if status == "not_found":
-                        content_parts.append(
-                            f"### {file_path_str}\n\n*File not found*\n\n"
-                        )
-                    elif status == "permission_denied":
-                        content_parts.append(
-                            f"### {file_path_str}\n\n*Permission denied*\n\n"
-                        )
-                    elif status == "error":
-                        content_parts.append(
-                            f"### {file_path_str}\n\n*Failed to read file*\n\n"
-                        )
-                    else:  # success
-                        if lang:
-                            content_parts.append(
-                                f"### {file_path_str}\n\n"
-                                f"```{lang}\n{file_content}\n```\n\n"
-                            )
-                        else:
-                            content_parts.append(
-                                f"### {file_path_str}\n\n```\n{file_content}\n```\n\n"
-                            )
+                for path, content, status, lang in files:
+                    render_file_entry(path, content, status, lang)
 
             content = "".join(content_parts)
             result = {
