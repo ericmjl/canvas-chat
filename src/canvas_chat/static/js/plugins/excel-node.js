@@ -5,7 +5,7 @@
  * Excel nodes show filename, sheet name, row/column counts, and a markdown table preview.
  * Exposes csvData for /code and Analyze, like CSV nodes.
  */
-import { Actions, analyzeDataNode, BaseNode, renderDataNodeHtml } from '../node-protocols.js';
+import { Actions, analyzeDataNode, BaseNode, escapeCsvCell, renderDataNodeHtml } from '../node-protocols.js';
 import { NodeRegistry } from '../node-registry.js';
 import { NodeType, createNode } from '../graph-types.js';
 import { FileUploadHandlerPlugin } from '../file-upload-handler-plugin.js';
@@ -136,17 +136,10 @@ class ExcelFileUploadHandler extends FileUploadHandlerPlugin {
                 const columnCount = columns.length;
 
                 // Build CSV string for csvData (header + data rows, escape commas in cells)
-                const escapeCsv = (val) => {
-                    const s = String(val ?? '');
-                    if (s.includes(',') || s.includes('"') || s.includes('\n')) {
-                        return '"' + s.replace(/"/g, '""') + '"';
-                    }
-                    return s;
-                };
-                const csvLines = [columns.map(escapeCsv).join(',')];
+                const csvLines = [columns.map(escapeCsvCell).join(',')];
                 for (const row of dataRows) {
                     const cells = Array.isArray(row) ? row : (columns.length ? [row] : []);
-                    csvLines.push(columns.map((_, i) => escapeCsv(cells[i])).join(','));
+                    csvLines.push(columns.map((_, i) => escapeCsvCell(cells[i])).join(','));
                 }
                 const csvString = csvLines.join('\n');
 
@@ -184,28 +177,7 @@ class ExcelFileUploadHandler extends FileUploadHandlerPlugin {
                 nodePosition = this.graph.autoPosition(createdNodes.map((n) => n.id));
             }
 
-            if (createdNodes.length === 0) {
-                throw new Error('No sheets with data found in this Excel file.');
-            }
-
-            this.canvas.clearSelection();
-            this.canvas.selectNode(createdNodes[createdNodes.length - 1].id);
-            this.saveSession();
-            this.updateEmptyState();
-            this.canvas.centerOnAnimated(
-                createdNodes[createdNodes.length - 1].position.x + 160,
-                createdNodes[createdNodes.length - 1].position.y + 100,
-                300
-            );
-
-            const count = createdNodes.length;
-            this.showCanvasHint(
-                count === 1
-                    ? `Loaded 1 sheet from ${file.name}. Click "Analyze" to write Python code.`
-                    : `Loaded ${count} sheets from ${file.name}. Click "Analyze" on a sheet to write Python code.`
-            );
-
-            return createdNodes[createdNodes.length - 1];
+            return this.finishDataNodes(createdNodes, file, 'sheet', 'No sheets with data found in this Excel file.');
         } catch (err) {
             this.handleError(null, file, err);
             throw err;

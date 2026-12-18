@@ -4,7 +4,7 @@
  * Provides Prism nodes for displaying GraphPad Prism table data (one node per table).
  * Parses .pzfx (XML) and creates one node per Table with csvData for /code and Analyze.
  */
-import { Actions, analyzeDataNode, BaseNode, renderDataNodeHtml } from '../node-protocols.js';
+import { Actions, analyzeDataNode, BaseNode, escapeCsvCell, renderDataNodeHtml } from '../node-protocols.js';
 import { NodeRegistry } from '../node-registry.js';
 import { NodeType, createNode } from '../graph-types.js';
 import { FileUploadHandlerPlugin } from '../file-upload-handler-plugin.js';
@@ -227,16 +227,9 @@ class PrismFileUploadHandler extends FileUploadHandlerPlugin {
                 const rowCount = dataRows.length;
                 const columnCount = columns.length;
 
-                const escapeCsv = (val) => {
-                    const s = String(val ?? '');
-                    if (s.includes(',') || s.includes('"') || s.includes('\n')) {
-                        return '"' + s.replace(/"/g, '""') + '"';
-                    }
-                    return s;
-                };
-                const csvLines = [columns.map(escapeCsv).join(',')];
+                const csvLines = [columns.map(escapeCsvCell).join(',')];
                 for (const row of dataRows) {
-                    csvLines.push(row.map(escapeCsv).join(','));
+                    csvLines.push(row.map(escapeCsvCell).join(','));
                 }
                 const csvString = csvLines.join('\n');
 
@@ -271,28 +264,7 @@ class PrismFileUploadHandler extends FileUploadHandlerPlugin {
                 nodePosition = this.graph.autoPosition(createdNodes.map((n) => n.id));
             }
 
-            if (createdNodes.length === 0) {
-                throw new Error('No tables with data found in this Prism file.');
-            }
-
-            this.canvas.clearSelection();
-            this.canvas.selectNode(createdNodes[createdNodes.length - 1].id);
-            this.saveSession();
-            this.updateEmptyState();
-            this.canvas.centerOnAnimated(
-                createdNodes[createdNodes.length - 1].position.x + 160,
-                createdNodes[createdNodes.length - 1].position.y + 100,
-                300
-            );
-
-            const count = createdNodes.length;
-            this.showCanvasHint(
-                count === 1
-                    ? `Loaded 1 table from ${file.name}. Click "Analyze" to write Python code.`
-                    : `Loaded ${count} tables from ${file.name}. Click "Analyze" on a table to write Python code.`
-            );
-
-            return createdNodes[createdNodes.length - 1];
+            return this.finishDataNodes(createdNodes, file, 'table', 'No tables with data found in this Prism file.');
         } catch (err) {
             this.handleError(null, file, err);
             throw err;

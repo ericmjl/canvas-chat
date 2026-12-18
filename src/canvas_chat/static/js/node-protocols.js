@@ -416,18 +416,6 @@ class BaseNode {
     }
 
     /**
-     * Update node content from remote changes (for multiplayer sync).
-     * Override in subclasses that need custom remote update handling (e.g., Matrix cells).
-     * @param {Object} _node - Updated node object
-     * @param {Canvas} _canvas - Canvas instance for DOM manipulation
-     * @returns {boolean} True if the update was handled
-     */
-    updateRemoteContent(_node, _canvas) {
-        // Base class doesn't need special remote handling
-        return false;
-    }
-
-    /**
      * Get a specific DOM element within the node (for operations like resize).
      * Override in subclasses that need to expose internal elements.
      * @param {string} nodeId - The node ID
@@ -774,6 +762,21 @@ if (typeof window !== 'undefined') {
 // =============================================================================
 
 /**
+ * Escape a single cell value for CSV output: quote the value when it contains
+ * a comma, double quote, or newline, doubling any embedded quotes.
+ *
+ * @param {*} val - Raw cell value (null/undefined become empty strings)
+ * @returns {string} CSV-safe cell text
+ */
+function escapeCsvCell(val) {
+    const s = String(val ?? '');
+    if (s.includes(',') || s.includes('"') || s.includes('\n')) {
+        return '"' + s.replace(/"/g, '""') + '"';
+    }
+    return s;
+}
+
+/**
  * Render the shared content for tabular data nodes (CSV, Excel, Prism):
  * a metadata header (filename, optional subtitle, row/column counts, column
  * list) followed by the markdown table preview.
@@ -865,6 +868,7 @@ export {
     // Utilities
     Actions,
     analyzeDataNode,
+    escapeCsvCell,
     // Base class
     BaseNode,
     createMockNodeForType,
