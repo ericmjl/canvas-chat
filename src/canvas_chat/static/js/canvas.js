@@ -5,7 +5,7 @@
 import { EventEmitter } from './event-emitter.js';
 import { NodeType, getDefaultNodeSize } from './graph-types.js';
 import { highlightTextInHtml } from './highlight-utils.js';
-import { wrapNode } from './node-protocols.js';
+import { toggleGitRepoTreeItem, wrapNode } from './node-protocols.js';
 import { findScrollableContainer } from './scroll-utils.js';
 import {
     escapeHtmlText,
@@ -3036,21 +3036,7 @@ class Canvas {
                 e.stopPropagation();
                 const li = expandBtn.closest('.git-repo-file-tree-item');
                 if (li) {
-                    const childrenUl = li.querySelector('ul.git-repo-file-tree-list');
-                    if (childrenUl) {
-                        const isCurrentlyExpanded = childrenUl.style.display !== 'none';
-                        const willBeExpanded = !isCurrentlyExpanded;
-
-                        // Toggle display
-                        childrenUl.style.display = willBeExpanded ? 'block' : 'none';
-
-                        // Update arrow icon to match new state
-                        const icon = expandBtn.querySelector('.git-repo-expand-icon');
-                        if (icon) {
-                            icon.textContent = willBeExpanded ? '▼' : '▶';
-                        }
-                        expandBtn.classList.toggle('expanded', willBeExpanded);
-                    }
+                    toggleGitRepoTreeItem(expandBtn, li);
                 }
             });
         });

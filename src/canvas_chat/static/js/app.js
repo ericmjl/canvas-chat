@@ -2978,13 +2978,7 @@ class App {
         this.canvas.removeNode(nodeId);
 
         // Remove orphaned edges from canvas
-        for (const [edgeId, path] of this.canvas.edgeElements) {
-            const sourceId = path.getAttribute('data-source');
-            const targetId = path.getAttribute('data-target');
-            if (!this.graph.getNode(sourceId) || !this.graph.getNode(targetId)) {
-                this.canvas.removeEdge(edgeId);
-            }
-        }
+        this.removeOrphanedEdges();
 
         this.saveSession();
         this.updateEmptyState();
@@ -3210,6 +3204,17 @@ class App {
         this.canvas.removeNode(nodeId);
 
         // Clean up orphaned edges
+        this.removeOrphanedEdges();
+
+        this.saveSession();
+        this.updateEmptyState();
+    }
+
+    /**
+     * Remove edges from the canvas whose endpoint nodes no longer exist.
+     * Called after node deletion (including undo/redo re-deletion).
+     */
+    removeOrphanedEdges() {
         for (const [edgeId, path] of this.canvas.edgeElements) {
             const sourceId = path.getAttribute('data-source');
             const targetId = path.getAttribute('data-target');
@@ -3217,9 +3222,6 @@ class App {
                 this.canvas.removeEdge(edgeId);
             }
         }
-
-        this.saveSession();
-        this.updateEmptyState();
     }
 
     /**
@@ -3482,13 +3484,7 @@ class App {
         }
 
         // Remove orphaned edges from canvas
-        for (const [edgeId, path] of this.canvas.edgeElements) {
-            const sourceId = path.getAttribute('data-source');
-            const targetId = path.getAttribute('data-target');
-            if (!this.graph.getNode(sourceId) || !this.graph.getNode(targetId)) {
-                this.canvas.removeEdge(edgeId);
-            }
-        }
+        this.removeOrphanedEdges();
 
         this.saveSession();
         this.updateEmptyState();
@@ -3991,13 +3987,7 @@ class App {
                 this.graph.removeNode(action.node.id);
                 this.canvas.removeNode(action.node.id);
                 // Remove orphaned edges
-                for (const [edgeId, path] of this.canvas.edgeElements) {
-                    const sourceId = path.getAttribute('data-source');
-                    const targetId = path.getAttribute('data-target');
-                    if (!this.graph.getNode(sourceId) || !this.graph.getNode(targetId)) {
-                        this.canvas.removeEdge(edgeId);
-                    }
-                }
+                this.removeOrphanedEdges();
                 this.updateEmptyState();
                 break;
 
@@ -4055,13 +4045,7 @@ class App {
                     this.canvas.removeNode(node.id);
                 }
                 // Remove orphaned edges from canvas
-                for (const [edgeId, path] of this.canvas.edgeElements) {
-                    const sourceId = path.getAttribute('data-source');
-                    const targetId = path.getAttribute('data-target');
-                    if (!this.graph.getNode(sourceId) || !this.graph.getNode(targetId)) {
-                        this.canvas.removeEdge(edgeId);
-                    }
-                }
+                this.removeOrphanedEdges();
                 this.updateEmptyState();
                 break;
 

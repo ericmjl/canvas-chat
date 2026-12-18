@@ -783,6 +783,40 @@ function youtubeEmbedHtml(videoId) {
             `;
 }
 
+/**
+ * Apply an expanded/collapsed state to a git-repo file-tree directory item:
+ * child list display, arrow icon, and the button's `expanded` class.
+ *
+ * @param {HTMLElement} expandBtn - The expand/collapse button
+ * @param {HTMLElement} childrenUl - The child `<ul>` of the tree item
+ * @param {boolean} willBeExpanded - Whether the item should end up expanded
+ */
+function setGitRepoTreeItemState(expandBtn, childrenUl, willBeExpanded) {
+    childrenUl.style.display = willBeExpanded ? 'block' : 'none';
+
+    // Update arrow icon to match the state
+    const icon = expandBtn.querySelector('.git-repo-expand-icon');
+    if (icon) {
+        icon.textContent = willBeExpanded ? '▼' : '▶';
+    }
+    expandBtn.classList.toggle('expanded', willBeExpanded);
+}
+
+/**
+ * Toggle a git-repo file-tree directory item between expanded and collapsed.
+ * Used by both the modal tree (git-repo.js) and the node view (canvas.js).
+ *
+ * @param {HTMLElement} expandBtn - The expand/collapse button
+ * @param {HTMLElement} li - The tree item element containing the child list
+ */
+function toggleGitRepoTreeItem(expandBtn, li) {
+    const childrenUl = li.querySelector('ul.git-repo-file-tree-list');
+    if (!childrenUl) {
+        return;
+    }
+    setGitRepoTreeItemState(expandBtn, childrenUl, childrenUl.style.display === 'none');
+}
+
 // =============================================================================
 // Shared tabular-data-node behavior (CSV, Excel, Prism)
 // =============================================================================
@@ -902,6 +936,8 @@ export {
     HeaderButtons,
     renderDataNodeHtml,
     STREAMING_RESPONSE_SPEC,
+    setGitRepoTreeItemState,
+    toggleGitRepoTreeItem,
     validateNodeProtocol,
     wrapNode,
     youtubeEmbedHtml
