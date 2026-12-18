@@ -5,7 +5,13 @@
  * It enables dynamic node rendering through a factory pattern with protocol dispatch.
  */
 
-import { DEFAULT_NODE_SIZES as _DEFAULT_NODE_SIZES, NodeType as _NodeType } from './graph-types.js';
+import {
+    DEFAULT_NODE_SIZES as _DEFAULT_NODE_SIZES,
+    EdgeType as _EdgeType,
+    NodeType as _NodeType,
+    createEdge as _createEdge,
+    createNode as _createNode
+} from './graph-types.js';
 import { NodeRegistry } from './node-registry.js';
 
 /**
@@ -764,16 +770,107 @@ if (typeof window !== 'undefined') {
 }
 
 // =============================================================================
+// Shared tabular-data-node behavior (CSV, Excel, Prism)
+// =============================================================================
+
+/**
+ * Render the shared content for tabular data nodes (CSV, Excel, Prism):
+ * a metadata header (filename, optional subtitle, row/column counts, column
+ * list) followed by the markdown table preview.
+ *
+ * @param {Object} canvas - Canvas instance (escapeHtml/renderMarkdown)
+ * @param {Object} node - The data node
+ * @param {string} defaultFilename - Fallback filename when node.filename is unset
+ * @param {string|null} subtitle - Secondary label (sheet/table title) or null
+ * @returns {string} HTML string
+ */
+function renderDataNodeHtml(canvas, node, defaultFilename, subtitle) {
+    const filename = node.filename || defaultFilename;
+    const rowCount = node.rowCount ?? '?';
+    const colCount = node.columnCount ?? '?';
+    const columns = node.columns || [];
+
+    let html = `<div class="csv-metadata">`;
+    html += `<strong>${canvas.escapeHtml(filename)}</strong>`;
+    if (subtitle) {
+        html += ` — <strong>${canvas.escapeHtml(subtitle)}</strong><br>`;
+    } else {
+        html += ` — `;
+    }
+    html += `${rowCount} rows × ${colCount} columns`;
+    if (columns.length > 0) {
+        html += `<br><span class="csv-columns">Columns: ${columns.map((c) => canvas.escapeHtml(c)).join(', ')}</span>`;
+    }
+    html += `</div>`;
+
+    if (node.content) {
+        html += `<div class="csv-preview">${canvas.renderMarkdown(node.content)}</div>`;
+    }
+
+    return html;
+}
+
+/**
+ * Shared Analyze handler for tabular data nodes (CSV, Excel, Prism): creates
+ * a Code node pre-loaded with a pandas starter template, links it to the
+ * data node with a GENERATES edge, and preloads Pyodide so it is ready when
+ * the user clicks Run.
+ *
+ * @param {string} nodeId - The data node ID
+ * @param {Object} canvas - Canvas instance
+ * @param {Object} graph - Graph instance
+ * @param {string} dataLabel - Fallback label for the starter-code comment
+ */
+function analyzeDataNode(nodeId, canvas, graph, dataLabel) {
+    const dataNode = graph.getNode(nodeId);
+    if (!dataNode) return;
+
+    const starterCode = `# Analyzing: ${dataNode.title || dataLabel}
+import pandas as pd
+
+# DataFrame is pre-loaded as 'df'
+df.head()
+`;
+
+    const position = graph.autoPosition([nodeId]);
+
+    const codeNode = _createNode(_NodeType.CODE, starterCode, {
+        position,
+        csvNodeIds: [nodeId], // Link to source data node
+    });
+
+    graph.addNode(codeNode);
+
+    const edge = _createEdge(nodeId, codeNode.id, _EdgeType.GENERATES);
+    graph.addEdge(edge);
+
+    canvas.renderNode(codeNode);
+    canvas.updateAllEdges(graph);
+    canvas.updateAllNavButtonStates(graph);
+    canvas.panToNodeAnimated(codeNode.id);
+
+    if (canvas.saveSession) {
+        canvas.saveSession();
+    }
+
+    if (window.pyodideRunner) {
+        window.pyodideRunner.preload();
+    }
+}
+
+// =============================================================================
 // ES Module exports
 // ============================================================================
 export {
     // Utilities
     Actions,
+    analyzeDataNode,
     // Base class
     BaseNode,
     createMockNodeForType,
     createNodeProtocolClass,
     HeaderButtons,
+    renderDataNodeHtml,
     STREAMING_RESPONSE_SPEC,
     validateNodeProtocol,
     wrapNode

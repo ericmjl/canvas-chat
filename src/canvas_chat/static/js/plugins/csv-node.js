@@ -5,9 +5,9 @@
  * CSV nodes show filename, row/column counts, column names, and
  * a markdown table preview of the data.
  */
-import { BaseNode, Actions } from '../node-protocols.js';
+import { Actions, analyzeDataNode, BaseNode, renderDataNodeHtml } from '../node-protocols.js';
 import { NodeRegistry } from '../node-registry.js';
-import { NodeType, createNode, createEdge, EdgeType } from '../graph-types.js';
+import { NodeType, createNode } from '../graph-types.js';
 import { FileUploadHandlerPlugin } from '../file-upload-handler-plugin.js';
 import { FileUploadRegistry, PRIORITY } from '../file-upload-registry.js';
 
@@ -51,26 +51,14 @@ class CsvNode extends BaseNode {
      * @returns {string}
      */
     renderContent(canvas) {
-        // Show table preview with metadata header
-        const filename = this.node.filename || 'data.csv';
-        const rowCount = this.node.rowCount || '?';
-        const colCount = this.node.columnCount || '?';
-        const columns = this.node.columns || [];
-
-        let html = `<div class="csv-metadata">`;
-        html += `<strong>${canvas.escapeHtml(filename)}</strong> — `;
-        html += `${rowCount} rows × ${colCount} columns`;
-        if (columns.length > 0) {
-            html += `<br><span class="csv-columns">Columns: ${columns.map((c) => canvas.escapeHtml(c)).join(', ')}</span>`;
-        }
-        html += `</div>`;
-
-        // Render the markdown table preview
-        if (this.node.content) {
-            html += `<div class="csv-preview">${canvas.renderMarkdown(this.node.content)}</div>`;
-        }
-
-        return html;
+        // Legacy CSV display fallbacks used `||` ('?' for 0 as well as missing).
+        // Pre-formatting keeps that output byte-identical for any persisted value.
+        const node = {
+            ...this.node,
+            rowCount: this.node.rowCount || '?',
+            columnCount: this.node.columnCount || '?',
+        };
+        return renderDataNodeHtml(canvas, node, 'data.csv', null);
     }
 
     /**
@@ -89,44 +77,7 @@ class CsvNode extends BaseNode {
      * @param {Object} graph - Graph instance
      */
     analyze(nodeId, canvas, graph) {
-        const csvNode = graph.getNode(nodeId);
-        if (!csvNode) return;
-
-        // Create code node with starter template
-        const starterCode = `# Analyzing: ${csvNode.title || 'CSV data'}
-import pandas as pd
-
-# DataFrame is pre-loaded as 'df'
-df.head()
-`;
-
-        const position = graph.autoPosition([nodeId]);
-
-        const codeNode = createNode(NodeType.CODE, starterCode, {
-            position,
-            csvNodeIds: [nodeId], // Link to source CSV node
-        });
-
-        graph.addNode(codeNode);
-
-        // Create edge from CSV to code node
-        const edge = createEdge(nodeId, codeNode.id, EdgeType.GENERATES);
-        graph.addEdge(edge);
-
-        canvas.renderNode(codeNode);
-        canvas.updateAllEdges(graph);
-        canvas.updateAllNavButtonStates(graph);
-        canvas.panToNodeAnimated(codeNode.id);
-
-        // Save session
-        if (canvas.saveSession) {
-            canvas.saveSession();
-        }
-
-        // Preload Pyodide in background so it's ready when user clicks Run
-        if (window.pyodideRunner) {
-            window.pyodideRunner.preload();
-        }
+        analyzeDataNode(nodeId, canvas, graph, 'CSV data');
     }
 }
 

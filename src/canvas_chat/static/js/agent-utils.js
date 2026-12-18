@@ -6,7 +6,56 @@
  * and code execution logic without duplicating code.
  */
 
-import { getDefaultNodeSize } from './graph-types.js';
+import { EdgeType, NodeType, createEdge, createNode, getDefaultNodeSize } from './graph-types.js';
+
+/**
+ * Create the output node for one figure returned by a code execution:
+ * an HTML node for Plotly figures (fig.type === 'plotly'), otherwise an
+ * IMAGE node when the figure is a base64 data URL. The output node is
+ * linked to the source node with a GENERATES edge and rendered immediately.
+ *
+ * Shared by the code plugin and the realtime agent so both produce
+ * identical output nodes (agent mimics human behavior invariant).
+ *
+ * @param {Object|string} fig - Figure descriptor ({type:'plotly', html} or
+ *   a data URL string or {image: dataUrl})
+ * @param {string} nodeId - Source code node ID
+ * @param {number} index - Figure index (0-based)
+ * @param {number} total - Total figure count (title is singular when 1)
+ * @param {Object} position - Position for the output node
+ * @param {Object} graph - CRDTGraph instance
+ * @param {Object} canvas - Canvas instance
+ */
+function createFigureOutputNode(fig, nodeId, index, total, position, graph, canvas) {
+    if (typeof fig === 'object' && fig.type === 'plotly') {
+        const outputNode = createNode(NodeType.HTML, '', {
+            position,
+            title: total === 1 ? 'Plot' : `Plot ${index + 1}`,
+            content: fig.html,
+        });
+        graph.addNode(outputNode);
+        canvas.panToNodeAnimated(outputNode.id);
+        const edge = createEdge(nodeId, outputNode.id, EdgeType.GENERATES);
+        graph.addEdge(edge);
+        canvas.renderNode(outputNode);
+        return;
+    }
+    const dataUrl = typeof fig === 'string' ? fig : fig.image;
+    const base64Match = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
+    if (base64Match) {
+        const outputNode = createNode(NodeType.IMAGE, '', {
+            position,
+            title: total === 1 ? 'Figure' : `Figure ${index + 1}`,
+            imageData: base64Match[2],
+            mimeType: base64Match[1],
+        });
+        graph.addNode(outputNode);
+        canvas.panToNodeAnimated(outputNode.id);
+        const edge = createEdge(nodeId, outputNode.id, EdgeType.GENERATES);
+        graph.addEdge(edge);
+        canvas.renderNode(outputNode);
+    }
+}
 
 /**
  * Gather visible viewport context for LLM awareness.
@@ -273,4 +322,4 @@ async function executeCodeOnNode(
     }
 }
 
-export { createNodeFromInstruction, executeCodeOnNode, gatherViewportContext };
+export { createFigureOutputNode, createNodeFromInstruction, executeCodeOnNode, gatherViewportContext };

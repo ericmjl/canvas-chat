@@ -5,9 +5,9 @@
  * Excel nodes show filename, sheet name, row/column counts, and a markdown table preview.
  * Exposes csvData for /code and Analyze, like CSV nodes.
  */
-import { BaseNode, Actions } from '../node-protocols.js';
+import { Actions, analyzeDataNode, BaseNode, renderDataNodeHtml } from '../node-protocols.js';
 import { NodeRegistry } from '../node-registry.js';
-import { NodeType, createNode, createEdge, EdgeType } from '../graph-types.js';
+import { NodeType, createNode } from '../graph-types.js';
 import { FileUploadHandlerPlugin } from '../file-upload-handler-plugin.js';
 import { FileUploadRegistry, PRIORITY } from '../file-upload-registry.js';
 
@@ -53,25 +53,8 @@ class ExcelNode extends BaseNode {
      * @returns {string}
      */
     renderContent(canvas) {
-        const filename = this.node.filename || 'data.xlsx';
         const sheetName = this.node.sheetName || 'Sheet';
-        const rowCount = this.node.rowCount ?? '?';
-        const colCount = this.node.columnCount ?? '?';
-        const columns = this.node.columns || [];
-
-        let html = `<div class="csv-metadata">`;
-        html += `<strong>${canvas.escapeHtml(filename)}</strong> — <strong>${canvas.escapeHtml(sheetName)}</strong><br>`;
-        html += `${rowCount} rows × ${colCount} columns`;
-        if (columns.length > 0) {
-            html += `<br><span class="csv-columns">Columns: ${columns.map((c) => canvas.escapeHtml(c)).join(', ')}</span>`;
-        }
-        html += `</div>`;
-
-        if (this.node.content) {
-            html += `<div class="csv-preview">${canvas.renderMarkdown(this.node.content)}</div>`;
-        }
-
-        return html;
+        return renderDataNodeHtml(canvas, this.node, 'data.xlsx', sheetName);
     }
 
     /**
@@ -89,40 +72,7 @@ class ExcelNode extends BaseNode {
      * @param {Object} graph - Graph instance
      */
     analyze(nodeId, canvas, graph) {
-        const excelNode = graph.getNode(nodeId);
-        if (!excelNode) return;
-
-        const starterCode = `# Analyzing: ${excelNode.title || 'Excel data'}
-import pandas as pd
-
-# DataFrame is pre-loaded as 'df'
-df.head()
-`;
-
-        const position = graph.autoPosition([nodeId]);
-
-        const codeNode = createNode(NodeType.CODE, starterCode, {
-            position,
-            csvNodeIds: [nodeId],
-        });
-
-        graph.addNode(codeNode);
-
-        const edge = createEdge(nodeId, codeNode.id, EdgeType.GENERATES);
-        graph.addEdge(edge);
-
-        canvas.renderNode(codeNode);
-        canvas.updateAllEdges(graph);
-        canvas.updateAllNavButtonStates(graph);
-        canvas.panToNodeAnimated(codeNode.id);
-
-        if (canvas.saveSession) {
-            canvas.saveSession();
-        }
-
-        if (window.pyodideRunner) {
-            window.pyodideRunner.preload();
-        }
+        analyzeDataNode(nodeId, canvas, graph, 'Excel data');
     }
 }
 
