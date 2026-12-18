@@ -2466,14 +2466,8 @@ class App {
             const targetWrapper = this.canvas.nodeElements.get(edge.target);
 
             if (sourceWrapper && targetWrapper) {
-                const sourcePos = {
-                    x: parseFloat(sourceWrapper.getAttribute('x')),
-                    y: parseFloat(sourceWrapper.getAttribute('y')),
-                };
-                const targetPos = {
-                    x: parseFloat(targetWrapper.getAttribute('x')),
-                    y: parseFloat(targetWrapper.getAttribute('y')),
-                };
+                const sourcePos = this.canvas.getWrapperPosition(sourceWrapper);
+                const targetPos = this.canvas.getWrapperPosition(targetWrapper);
                 this.canvas.renderEdge(edge, sourcePos, targetPos);
             }
 
@@ -2499,14 +2493,8 @@ class App {
                     const targetWrapper = this.canvas.nodeElements.get(descendant.id);
 
                     if (sourceWrapper && targetWrapper) {
-                        const sourcePos = {
-                            x: parseFloat(sourceWrapper.getAttribute('x')),
-                            y: parseFloat(sourceWrapper.getAttribute('y')),
-                        };
-                        const targetPos = {
-                            x: parseFloat(targetWrapper.getAttribute('x')),
-                            y: parseFloat(targetWrapper.getAttribute('y')),
-                        };
+                        const sourcePos = this.canvas.getWrapperPosition(sourceWrapper);
+                        const targetPos = this.canvas.getWrapperPosition(targetWrapper);
                         this.canvas.renderCollapsedPathEdge(node.id, descendant.id, sourcePos, targetPos);
                     }
                 }

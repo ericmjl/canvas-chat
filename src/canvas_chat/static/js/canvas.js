@@ -1068,10 +1068,7 @@ class Canvas {
         if (this.isDraggingNode && this.draggedNode) {
             const wrapper = this.nodeElements.get(this.draggedNode.id);
             if (wrapper) {
-                const newPos = {
-                    x: parseFloat(wrapper.getAttribute('x')),
-                    y: parseFloat(wrapper.getAttribute('y')),
-                };
+                const newPos = this.getWrapperPosition(wrapper);
 
                 // Remove dragging class
                 const nodeEl = wrapper.querySelector('.node');
@@ -1901,6 +1898,21 @@ class Canvas {
     }
 
     /**
+     * Read a node wrapper's current top-left position from its SVG attributes.
+     * The wrapper attributes hold the live (possibly animated or mid-drag)
+     * position, unlike node.position which only updates on commit.
+     *
+     * @param {Element} wrapper - Node wrapper element
+     * @returns {{x: number, y: number}} Parsed position (NaN when attributes are missing)
+     */
+    getWrapperPosition(wrapper) {
+        return {
+            x: parseFloat(wrapper.getAttribute('x')),
+            y: parseFloat(wrapper.getAttribute('y')),
+        };
+    }
+
+    /**
      * Update all edges based on current node positions in graph
      * @param graph
      */
@@ -1910,14 +1922,8 @@ class Canvas {
             const targetWrapper = this.nodeElements.get(edge.target);
 
             if (sourceWrapper && targetWrapper) {
-                const sourcePos = {
-                    x: parseFloat(sourceWrapper.getAttribute('x')),
-                    y: parseFloat(sourceWrapper.getAttribute('y')),
-                };
-                const targetPos = {
-                    x: parseFloat(targetWrapper.getAttribute('x')),
-                    y: parseFloat(targetWrapper.getAttribute('y')),
-                };
+                const sourcePos = this.getWrapperPosition(sourceWrapper);
+                const targetPos = this.getWrapperPosition(targetWrapper);
 
                 this.renderEdge(edge, sourcePos, targetPos);
             }
@@ -2654,10 +2660,7 @@ class Canvas {
                     // If preventHeightChange is true (e.g., matrix nodes), don't change height at all
 
                     // Update edges - read current position from wrapper, not stale node.position
-                    const currentPos = {
-                        x: parseFloat(wrapper.getAttribute('x')),
-                        y: parseFloat(wrapper.getAttribute('y')),
-                    };
+                    const currentPos = this.getWrapperPosition(wrapper);
                     this.updateEdgesForNode(node.id, currentPos);
 
                     // Update output panel size and position (keep same width ratio as node)
@@ -4226,14 +4229,8 @@ class Canvas {
                 const targetWrapper = this.nodeElements.get(targetId);
 
                 if (sourceWrapper && targetWrapper) {
-                    const sourcePos = {
-                        x: parseFloat(sourceWrapper.getAttribute('x')),
-                        y: parseFloat(sourceWrapper.getAttribute('y')),
-                    };
-                    const targetPos = {
-                        x: parseFloat(targetWrapper.getAttribute('x')),
-                        y: parseFloat(targetWrapper.getAttribute('y')),
-                    };
+                    const sourcePos = this.getWrapperPosition(sourceWrapper);
+                    const targetPos = this.getWrapperPosition(targetWrapper);
                     const sourceSize = {
                         width: parseFloat(sourceWrapper.getAttribute('width')) || 420,
                         height: parseFloat(sourceWrapper.getAttribute('height')) || 100,

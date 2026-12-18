@@ -6,7 +6,7 @@
  * resummarizing, editing, and creating flashcards.
  * For YouTube videos: video is embedded in main content, transcript is in output panel.
  */
-import { Actions, BaseNode } from '../node-protocols.js';
+import { Actions, BaseNode, youtubeEmbedHtml } from '../node-protocols.js';
 import { NodeRegistry } from '../node-registry.js';
 import { PDF_NEXT_PAGE, PDF_PREV_PAGE } from './pdf-viewer.js';
 
@@ -99,19 +99,7 @@ class FetchResultNode extends BaseNode {
         const videoId = this.node.youtubeVideoId || metadata.video_id;
 
         if (videoId && (contentType === 'youtube' || this.node.youtubeVideoId)) {
-            const embedUrl = `https://www.youtube.com/embed/${videoId}`;
-
-            return `
-                <div class="youtube-embed-container youtube-embed-main">
-                    <iframe
-                        src="${embedUrl}"
-                        frameborder="0"
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                        allowfullscreen
-                        class="youtube-embed-iframe"
-                    ></iframe>
-                </div>
-            `;
+            return youtubeEmbedHtml(videoId);
         }
 
         // PDF: show viewer container when we have a PDF source (url or upload)

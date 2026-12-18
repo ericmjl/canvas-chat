@@ -117,23 +117,17 @@ The handler returns:
 
 ### Video Player Embed
 
-The `YouTubeNode` protocol class (`youtube-node.js`) renders the video embed:
+The `YouTubeNode` protocol class (`youtube-node.js`) renders the video embed through the shared
+`youtubeEmbedHtml(videoId)` helper in `node-protocols.js` (also used by fetched-page nodes that
+detect a video):
 
 ```javascript
 renderContent() {
     const videoId = this.node.metadata?.video_id || this.node.youtubeVideoId;
-    const embedUrl = `https://www.youtube.com/embed/${videoId}`;
-    return `
-        <div class="youtube-embed-container youtube-embed-main">
-            <iframe
-                src="${embedUrl}"
-                frameborder="0"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowfullscreen
-                class="youtube-embed-iframe"
-            ></iframe>
-        </div>
-    `;
+    if (!videoId) {
+        return this.renderMarkdown(this.node.content);
+    }
+    return youtubeEmbedHtml(videoId);
 }
 ```
 

@@ -4,7 +4,7 @@
  * Provides YouTube node protocol for YouTube videos with transcript.
  * Video is embedded in main content, transcript is in output panel.
  */
-import { BaseNode, Actions } from '../node-protocols.js';
+import { BaseNode, Actions, youtubeEmbedHtml } from '../node-protocols.js';
 import { NodeRegistry } from '../node-registry.js';
 import { NodeType } from '../graph-types.js';
 
@@ -63,18 +63,7 @@ class YouTubeNode extends BaseNode {
         }
 
         // Embed YouTube video only (no transcript preview)
-        const embedUrl = `https://www.youtube.com/embed/${videoId}`;
-        return `
-            <div class="youtube-embed-container youtube-embed-main">
-                <iframe
-                    src="${embedUrl}"
-                    frameborder="0"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowfullscreen
-                    class="youtube-embed-iframe"
-                ></iframe>
-            </div>
-        `;
+        return youtubeEmbedHtml(videoId);
     }
 
     /**

@@ -12,8 +12,8 @@ import { FeaturePlugin } from '../feature-plugin.js';
 import { EdgeType, NodeType, createEdge, createNode } from '../graph-types.js';
 import { Actions, BaseNode } from '../node-protocols.js';
 import { NodeRegistry } from '../node-registry.js';
-import { storage } from '../storage.js';
 import { apiUrl } from '../utils.js';
+import { runWebSearch } from '../web-grounding.js';
 
 // =============================================================================
 // Factcheck Node Protocol
@@ -746,43 +746,12 @@ class FactcheckFeature extends FeaturePlugin {
             // 1. Generate search queries for this claim
             const queries = await this.generateFactcheckQueries(claim, model);
 
-            // 2. Perform web searches
-            const hasExa = storage.hasExaApiKey();
-            const exaKey = hasExa ? storage.getExaApiKey() : null;
-
+            // 2. Perform web searches (Exa/DDG via the shared web-grounding helper)
             const searchResults = [];
             for (const query of queries.slice(0, 3)) {
                 // Max 3 queries per claim
-                try {
-                    let response;
-                    if (hasExa) {
-                        response = await fetch(apiUrl('/api/exa/search'), {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({
-                                query: query,
-                                api_key: exaKey,
-                                num_results: 3,
-                            }),
-                        });
-                    } else {
-                        response = await fetch(apiUrl('/api/ddg/search'), {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({
-                                query: query,
-                                max_results: 5,
-                            }),
-                        });
-                    }
-
-                    if (response.ok) {
-                        const data = await response.json();
-                        searchResults.push(...data.results);
-                    }
-                } catch (searchErr) {
-                    console.warn('Search query failed:', query, searchErr);
-                }
+                const results = await runWebSearch(query, { numResults: 3, maxResults: 5 });
+                searchResults.push(...results);
             }
 
             // Deduplicate results by URL
