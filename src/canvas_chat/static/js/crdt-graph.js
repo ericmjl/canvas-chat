@@ -360,14 +360,6 @@ class CRDTGraph extends EventEmitter {
     }
 
     /**
-     * Get our unique client ID in the awareness system.
-     * @returns {number|null} Client ID or null if not in multiplayer
-     */
-    getClientId() {
-        return this.webrtcProvider?.awareness?.clientID || null;
-    }
-
-    /**
      * Lock a node for editing by this client.
      * @param {string} nodeId - The node to lock
      * @returns {boolean} True if lock acquired, false if already locked by another
@@ -457,29 +449,6 @@ class CRDTGraph extends EventEmitter {
     }
 
     /**
-     * Get all currently locked nodes across all clients.
-     * @returns {Map<string, Object>} Map of nodeId -> lock info
-     */
-    getAllLockedNodes() {
-        const awareness = this.getAwareness();
-        if (!awareness) return new Map();
-
-        const locks = new Map();
-        for (const [clientId, state] of awareness.getStates()) {
-            if (state.lockedNodes) {
-                for (const [nodeId, lockInfo] of Object.entries(state.lockedNodes)) {
-                    locks.set(nodeId, {
-                        clientId,
-                        timestamp: lockInfo.timestamp,
-                        isOurs: clientId === awareness.clientID,
-                    });
-                }
-            }
-        }
-        return locks;
-    }
-
-    /**
      * Release all locks held by this client.
      * Call this on disconnect or page unload.
      */
@@ -495,19 +464,6 @@ class CRDTGraph extends EventEmitter {
             });
             console.log('[CRDTGraph] Released all locks');
         }
-    }
-
-    /**
-     * Set a callback for when locks change (for UI updates).
-     * @param {Function} callback - Called with (lockedNodes: Map) when locks change
-     */
-    onLocksChange(callback) {
-        const awareness = this.getAwareness();
-        if (!awareness) return;
-
-        awareness.on('change', () => {
-            callback(this.getAllLockedNodes());
-        });
     }
 
     /**
@@ -675,17 +631,8 @@ class CRDTGraph extends EventEmitter {
      *
      */
     _setupObservers() {
-        // Observe node changes for remote sync notifications
-        this.yNodes.observeDeep((events, transaction) => {
-            // Only notify for remote changes (not local)
-            if (transaction.origin !== null && transaction.origin !== 'local') {
-                console.log('[CRDTGraph] Remote node change detected');
-                this._notifyChange('nodes', events);
-            }
-        });
-
         // Observe edge changes to maintain indexes
-        this.yEdges.observe((event, transaction) => {
+        this.yEdges.observe((event, _transaction) => {
             // Rebuild indexes on any edge change
             // This is simpler than tracking individual changes
             this._rebuildIndexes();
@@ -712,35 +659,7 @@ class CRDTGraph extends EventEmitter {
                     this.emit('edgeRemoved', edge.id);
                 });
             });
-
-            // Notify for remote changes (legacy callback)
-            if (transaction.origin !== null && transaction.origin !== 'local') {
-                console.log('[CRDTGraph] Remote edge change detected');
-                this._notifyChange('edges', event);
-            }
         });
-    }
-
-    /**
-     * Set a callback to be notified of remote changes.
-     * The callback receives (type, events) where type is 'nodes' or 'edges'.
-     * Use this to trigger canvas re-renders when remote peers make changes.
-     *
-     * @param {Function} callback - Function to call on remote changes
-     */
-    onRemoteChange(callback) {
-        this._remoteChangeCallback = callback;
-    }
-
-    /**
-     * Notify the change callback if set
-     * @param type
-     * @param events
-     */
-    _notifyChange(type, events) {
-        if (this._remoteChangeCallback) {
-            this._remoteChangeCallback(type, events);
-        }
     }
 
     /**
