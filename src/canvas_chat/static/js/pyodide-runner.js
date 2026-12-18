@@ -180,7 +180,7 @@ const pyodideRunner = (function() {
         let micropip;
         try {
             micropip = pyodide.pyimport('micropip');
-        } catch (e) {
+        } catch {
             console.log('micropip not loaded, loading now...');
             await pyodide.loadPackage('micropip');
             micropip = pyodide.pyimport('micropip');
@@ -206,7 +206,7 @@ const pyodideRunner = (function() {
                     onProgress(successMsg);
                     await yieldToBrowser();
                 }
-            } catch (pyodideErr) {
+            } catch {
                 // Fall back to micropip for pure Python packages
                 try {
                     const fallbackMsg = `📦 Trying micropip for ${pipName}...`;

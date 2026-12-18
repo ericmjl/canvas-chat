@@ -961,9 +961,8 @@ class ModalManager {
             fields[fieldId] = textarea.value;
         });
 
-        // Flashcard: capture previous flip state and check if we already have the preview wrapper
+        // Flashcard: check if we already have the preview wrapper
         const prevWrap = preview.querySelector('.flashcard-edit-preview');
-        const wasFlipped = prevWrap ? prevWrap.classList.contains('flashcard-flipped') : false;
 
         // Build new HTML to detect if this is still a flashcard preview
         const newHtml = wrapped.renderEditPreview(fields, this.app.canvas);

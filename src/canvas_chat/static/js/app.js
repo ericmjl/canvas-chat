@@ -2218,7 +2218,7 @@ class App {
                 try {
                     const dataUrl = canvas.toDataURL(format, 0.9);
                     resolve(dataUrl);
-                } catch (e) {
+                } catch {
                     reject(new Error('Cannot access image due to CORS restrictions'));
                 }
             };
@@ -3818,7 +3818,7 @@ class App {
             }
 
             this.saveSession();
-        } catch (err) {
+        } catch {
             // Fail silently - truncation fallback will be used
         }
     }
