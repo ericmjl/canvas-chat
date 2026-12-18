@@ -22,7 +22,7 @@ import { BaseNode, HeaderButtons, wrapNode } from '../node-protocols.js';
 import { NodeRegistry } from '../node-registry.js';
 import { CancellableEvent } from '../plugin-events.js';
 import { streamSSEContent } from '../sse.js';
-import { apiUrl, buildMessagesForApi, escapeHtmlText } from '../utils.js';
+import { apiUrl, buildMessagesForApi, escapeHtmlText, formatMatrixAsText } from '../utils.js';
 import {
     appendWebContextToMessages,
     deriveSearchQuery,
@@ -282,35 +282,7 @@ class MatrixNode extends BaseNode {
      * @returns {string} Markdown table string
      */
     formatForClipboard() {
-        const { context, rowItems, colItems, cells } = this.node;
-
-        let text = `## ${context}\n\n`;
-
-        // Header row
-        text += '| |';
-        for (const colItem of colItems) {
-            text += ` ${colItem} |`;
-        }
-        text += '\n';
-
-        // Separator row
-        text += '|---|';
-        for (let c = 0; c < colItems.length; c++) {
-            text += '---|';
-        }
-        text += '\n';
-
-        // Data rows
-        for (let r = 0; r < rowItems.length; r++) {
-            text += `| ${rowItems[r]} |`;
-            for (let c = 0; c < colItems.length; c++) {
-                const cellKey = `${r}-${c}`;
-                const cell = cells[cellKey];
-                const content = cell && cell.content ? cell.content.replace(/\n/g, ' ').replace(/\|/g, '\\|') : '';
-                text += ` ${content} |`;
-            }
-            text += '\n';
-        }
+        let text = formatMatrixAsText(this.node);
 
         if (this.node.webSearchResults?.length > 0) {
             text += formatSourcesSection(this.node.webSearchResults);

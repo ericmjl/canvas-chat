@@ -1279,6 +1279,67 @@ ${question}`;
     }
 
     /**
+     * Shared tail for the continue* methods: re-register the node with
+     * StreamingManager and stream the continuation, prefixing every content
+     * update with the node's markdown header.
+     * @param {string} nodeId - The node ID
+     * @param {Object} context - Context saved by StreamingManager
+     * @param {Array<Object>} continueMessages - Continuation message list
+     * @param {string} model - Model identifier
+     * @param {string} currentContent - Content already on the node
+     * @param {string} header - Markdown header prefix (e.g. `**Model**\n\n`)
+     * @param {string} label - Log label ('Opinion' | 'Review' | 'Synthesis')
+     * @param {Function} recontinue - Continuation entry point `(nodeId, context) => ...`
+     */
+    _continueStreaming(nodeId, context, continueMessages, model, currentContent, header, label, recontinue) {
+        // Create new abort controller
+        const abortController = new AbortController();
+
+        // Re-register with StreamingManager
+        this.streamingManager.register(nodeId, {
+            abortController,
+            featureId: 'committee',
+            context,
+            onContinue: async (nodeId, state) => {
+                await recontinue(nodeId, state.context);
+            },
+        });
+
+        // Continue streaming
+        this.chat.sendMessage(
+            continueMessages,
+            model,
+            // onChunk
+            (chunk, accumulated) => {
+                const combinedContent = currentContent + accumulated;
+                this.canvas.updateNodeContent(nodeId, `${header}${combinedContent}`, true);
+            },
+            // onDone
+            (finalContent) => {
+                const combinedContent = currentContent + finalContent;
+                this.canvas.updateNodeContent(nodeId, `${header}${combinedContent}`, false);
+                this.graph.updateNode(nodeId, { content: `${header}${combinedContent}` });
+                this.streamingManager.unregister(nodeId);
+                this.saveSession();
+            },
+            // onError
+            (err) => {
+                if (err.name === 'AbortError') {
+                    console.log(`[Committee] ${label} continuation aborted`);
+                } else {
+                    console.error(`[Committee] ${label} continuation error:`, err);
+                    const errorContent = currentContent + `\n\n*Error continuing: ${err.message}*`;
+                    this.canvas.updateNodeContent(nodeId, `${header}${errorContent}`, false);
+                    this.graph.updateNode(nodeId, { content: `${header}${errorContent}` });
+                }
+                this.streamingManager.unregister(nodeId);
+                this.saveSession();
+            },
+            abortController
+        );
+    }
+
+    /**
      * Continue opinion generation from where it was stopped.
      * @param {string} nodeId - The opinion node ID
      * @param {Object} context - Saved context with model, messages, etc.
@@ -1301,50 +1362,15 @@ ${question}`;
             { role: 'user', content: 'Please continue your response from where you left off.' },
         ];
 
-        // Create new abort controller
-        const abortController = new AbortController();
-
-        // Re-register with StreamingManager
-        this.streamingManager.register(nodeId, {
-            abortController,
-            featureId: 'committee',
+        this._continueStreaming(
+            nodeId,
             context,
-            onContinue: async (nodeId, state) => {
-                await this.continueOpinion(nodeId, state.context);
-            },
-        });
-
-        // Continue streaming
-        this.chat.sendMessage(
             continueMessages,
             model,
-            // onChunk
-            (chunk, accumulated) => {
-                const combinedContent = currentContent + accumulated;
-                this.canvas.updateNodeContent(nodeId, `**${modelName}**\n\n${combinedContent}`, true);
-            },
-            // onDone
-            (finalContent) => {
-                const combinedContent = currentContent + finalContent;
-                this.canvas.updateNodeContent(nodeId, `**${modelName}**\n\n${combinedContent}`, false);
-                this.graph.updateNode(nodeId, { content: `**${modelName}**\n\n${combinedContent}` });
-                this.streamingManager.unregister(nodeId);
-                this.saveSession();
-            },
-            // onError
-            (err) => {
-                if (err.name === 'AbortError') {
-                    console.log(`[Committee] Opinion continuation aborted`);
-                } else {
-                    console.error('[Committee] Opinion continuation error:', err);
-                    const errorContent = currentContent + `\n\n*Error continuing: ${err.message}*`;
-                    this.canvas.updateNodeContent(nodeId, `**${modelName}**\n\n${errorContent}`, false);
-                    this.graph.updateNode(nodeId, { content: `**${modelName}**\n\n${errorContent}` });
-                }
-                this.streamingManager.unregister(nodeId);
-                this.saveSession();
-            },
-            abortController
+            currentContent,
+            `**${modelName}**\n\n`,
+            'Opinion',
+            (id, ctx) => this.continueOpinion(id, ctx)
         );
     }
 
@@ -1379,50 +1405,15 @@ ${question}`;
             { role: 'user', content: 'Please continue your review from where you left off.' },
         ];
 
-        // Create new abort controller
-        const abortController = new AbortController();
-
-        // Re-register with StreamingManager
-        this.streamingManager.register(nodeId, {
-            abortController,
-            featureId: 'committee',
+        this._continueStreaming(
+            nodeId,
             context,
-            onContinue: async (nodeId, state) => {
-                await this.continueReview(nodeId, state.context);
-            },
-        });
-
-        // Continue streaming
-        this.chat.sendMessage(
             continueMessages,
             model,
-            // onChunk
-            (chunk, accumulated) => {
-                const combinedContent = currentContent + accumulated;
-                this.canvas.updateNodeContent(nodeId, `**${modelName}**\n\n${combinedContent}`, true);
-            },
-            // onDone
-            (finalContent) => {
-                const combinedContent = currentContent + finalContent;
-                this.canvas.updateNodeContent(nodeId, `**${modelName}**\n\n${combinedContent}`, false);
-                this.graph.updateNode(nodeId, { content: `**${modelName}**\n\n${combinedContent}` });
-                this.streamingManager.unregister(nodeId);
-                this.saveSession();
-            },
-            // onError
-            (err) => {
-                if (err.name === 'AbortError') {
-                    console.log(`[Committee] Review continuation aborted`);
-                } else {
-                    console.error('[Committee] Review continuation error:', err);
-                    const errorContent = currentContent + `\n\n*Error continuing: ${err.message}*`;
-                    this.canvas.updateNodeContent(nodeId, `**${modelName}**\n\n${errorContent}`, false);
-                    this.graph.updateNode(nodeId, { content: `**${modelName}**\n\n${errorContent}` });
-                }
-                this.streamingManager.unregister(nodeId);
-                this.saveSession();
-            },
-            abortController
+            currentContent,
+            `**${modelName}**\n\n`,
+            'Review',
+            (id, ctx) => this.continueReview(id, ctx)
         );
     }
 
@@ -1460,50 +1451,15 @@ ${question}`;
             { role: 'user', content: 'Please continue your synthesis from where you left off.' },
         ];
 
-        // Create new abort controller
-        const abortController = new AbortController();
-
-        // Re-register with StreamingManager
-        this.streamingManager.register(nodeId, {
-            abortController,
-            featureId: 'committee',
+        this._continueStreaming(
+            nodeId,
             context,
-            onContinue: async (nodeId, state) => {
-                await this.continueSynthesis(nodeId, state.context);
-            },
-        });
-
-        // Continue streaming
-        this.chat.sendMessage(
             continueMessages,
             model,
-            // onChunk
-            (chunk, accumulated) => {
-                const combinedContent = currentContent + accumulated;
-                this.canvas.updateNodeContent(nodeId, `**${chairmanName} (Chairman)**\n\n${combinedContent}`, true);
-            },
-            // onDone
-            (finalContent) => {
-                const combinedContent = currentContent + finalContent;
-                this.canvas.updateNodeContent(nodeId, `**${chairmanName} (Chairman)**\n\n${combinedContent}`, false);
-                this.graph.updateNode(nodeId, { content: `**${chairmanName} (Chairman)**\n\n${combinedContent}` });
-                this.streamingManager.unregister(nodeId);
-                this.saveSession();
-            },
-            // onError
-            (err) => {
-                if (err.name === 'AbortError') {
-                    console.log(`[Committee] Synthesis continuation aborted`);
-                } else {
-                    console.error('[Committee] Synthesis continuation error:', err);
-                    const errorContent = currentContent + `\n\n*Error continuing: ${err.message}*`;
-                    this.canvas.updateNodeContent(nodeId, `**${chairmanName} (Chairman)**\n\n${errorContent}`, false);
-                    this.graph.updateNode(nodeId, { content: `**${chairmanName} (Chairman)**\n\n${errorContent}` });
-                }
-                this.streamingManager.unregister(nodeId);
-                this.saveSession();
-            },
-            abortController
+            currentContent,
+            `**${chairmanName} (Chairman)**\n\n`,
+            'Synthesis',
+            (id, ctx) => this.continueSynthesis(id, ctx)
         );
     }
 

@@ -390,6 +390,25 @@ NodeRegistry.register({
 // Export CodeNode for testing
 export { CodeNode };
 
+/**
+ * Build the DataFrame variable map for linked CSV nodes: `df` when exactly one
+ * CSV node is linked, `df1`/`df2`/... otherwise. Nodes without csvData are skipped.
+ * @param {Object} graph - CRDT graph providing getNode
+ * @param {string[]} csvNodeIds - IDs of linked CSV nodes
+ * @returns {Object} Map of variable name -> CSV text
+ */
+function buildCsvDataMap(graph, csvNodeIds) {
+    const csvDataMap = {};
+    csvNodeIds.forEach((csvId, index) => {
+        const csvNode = graph.getNode(csvId);
+        if (csvNode && csvNode.csvData) {
+            const varName = csvNodeIds.length === 1 ? 'df' : `df${index + 1}`;
+            csvDataMap[varName] = csvNode.csvData;
+        }
+    });
+    return csvDataMap;
+}
+
 // =============================================================================
 // Code Feature Plugin
 // =============================================================================
@@ -585,14 +604,7 @@ print("Hello from Pyodide!")
 
         // Run the code
         const csvNodeIds = node.csvNodeIds || [];
-        const csvDataMap = {};
-        csvNodeIds.forEach((csvId, index) => {
-            const csvNode = this.graph.getNode(csvId);
-            if (csvNode && csvNode.csvData) {
-                const varName = csvNodeIds.length === 1 ? 'df' : `df${index + 1}`;
-                csvDataMap[varName] = csvNode.csvData;
-            }
-        });
+        const csvDataMap = buildCsvDataMap(this.graph, csvNodeIds);
 
         // Set execution state
         this.graph.updateNode(nodeId, {
@@ -967,14 +979,7 @@ Output ONLY the corrected Python code, no explanations.`;
         const csvNodeIds = codeNode.csvNodeIds || [];
 
         // Build csvDataMap from linked CSV nodes
-        const csvDataMap = {};
-        csvNodeIds.forEach((csvId, index) => {
-            const csvNode = this.graph.getNode(csvId);
-            if (csvNode && csvNode.csvData) {
-                const varName = csvNodeIds.length === 1 ? 'df' : `df${index + 1}`;
-                csvDataMap[varName] = csvNode.csvData;
-            }
-        });
+        const csvDataMap = buildCsvDataMap(this.graph, csvNodeIds);
 
         // Set execution state to 'running' and re-render node
         // (CodeNode.renderContent() handles showing "Running..." indicator)
@@ -1164,14 +1169,7 @@ Output ONLY the corrected Python code, no explanations.`;
             // Introspect DataFrames from linked CSV nodes
             const csvNodeIds = node.csvNodeIds || [];
             if (csvNodeIds.length > 0) {
-                const csvDataMap = {};
-                csvNodeIds.forEach((csvId, index) => {
-                    const csvNode = this.graph.getNode(csvId);
-                    if (csvNode && csvNode.csvData) {
-                        const varName = csvNodeIds.length === 1 ? 'df' : `df${index + 1}`;
-                        csvDataMap[varName] = csvNode.csvData;
-                    }
-                });
+                const csvDataMap = buildCsvDataMap(this.graph, csvNodeIds);
 
                 // Run introspection
                 dataframeInfo = await this.pyodideRunner.introspectDataFrames(csvDataMap);

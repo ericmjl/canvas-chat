@@ -9,7 +9,7 @@ import { FeaturePlugin } from '../feature-plugin.js';
 import { createNode, NodeType } from '../graph-types.js';
 import { createEdge, EdgeType } from '../graph-types.js';
 import { isUrlContent, apiUrl } from '../utils.js';
-import { BaseNode, Actions } from '../node-protocols.js';
+import { BaseNode, Actions, setGitRepoTreeItemState, toggleGitRepoTreeItem } from '../node-protocols.js';
 import { NodeRegistry } from '../node-registry.js';
 
 /**
@@ -476,21 +476,7 @@ export class GitRepoFeature extends FeaturePlugin {
                 // Handle expand/collapse
                 expandBtn.addEventListener('click', (e) => {
                     e.stopPropagation();
-                    const childrenUl = li.querySelector('ul');
-                    if (childrenUl) {
-                        const isCurrentlyExpanded = childrenUl.style.display !== 'none';
-                        const willBeExpanded = !isCurrentlyExpanded;
-
-                        // Toggle display
-                        childrenUl.style.display = willBeExpanded ? 'block' : 'none';
-
-                        // Update arrow icon to match new state
-                        const icon = expandBtn.querySelector('.git-repo-expand-icon');
-                        if (icon) {
-                            icon.textContent = willBeExpanded ? '▼' : '▶';
-                        }
-                        expandBtn.classList.toggle('expanded', willBeExpanded);
-                    }
+                    toggleGitRepoTreeItem(expandBtn, li);
                 });
 
                 // Handle directory checkbox (select/deselect all children)
@@ -545,18 +531,7 @@ export class GitRepoFeature extends FeaturePlugin {
                     const shouldExpand = this.shouldAutoExpandDirectory(item, selectedPaths);
 
                     // Set initial display state (collapsed by default)
-                    childrenUl.style.display = shouldExpand ? 'block' : 'none';
-
-                    // Update arrow icon to match initial state
-                    const icon = expandBtn.querySelector('.git-repo-expand-icon');
-                    if (icon) {
-                        icon.textContent = shouldExpand ? '▼' : '▶';
-                    }
-                    if (shouldExpand) {
-                        expandBtn.classList.add('expanded');
-                    } else {
-                        expandBtn.classList.remove('expanded');
-                    }
+                    setGitRepoTreeItemState(expandBtn, childrenUl, shouldExpand);
 
                     this.renderFileTree(item.children, selectedPaths, childrenUl, depth + 1, options);
                     li.appendChild(childrenUl);
