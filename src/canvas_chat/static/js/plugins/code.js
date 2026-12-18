@@ -12,6 +12,7 @@ import { DEFAULT_NODE_SIZES, EdgeType, NodeType, createEdge, createNode } from '
 import { Actions, BaseNode, HeaderButtons, wrapNode } from '../node-protocols.js';
 import { NodeRegistry } from '../node-registry.js';
 import { CancellableEvent } from '../plugin-events.js';
+import { createFigureOutputNode } from '../agent-utils.js';
 import { readSSEStream } from '../sse.js';
 
 // =============================================================================
@@ -733,35 +734,7 @@ print("Hello from Pyodide!")
                     const fig = result.figures[i];
                     const position = this.graph.autoPosition([nodeId]);
 
-                    if (typeof fig === 'object' && fig.type === 'plotly') {
-                        const outputNode = createNode(NodeType.HTML, '', {
-                            position,
-                            title: result.figures.length === 1 ? 'Plot' : `Plot ${i + 1}`,
-                            content: fig.html,
-                        });
-                        this.graph.addNode(outputNode);
-                        this.canvas.panToNodeAnimated(outputNode.id);
-                        const edge = createEdge(nodeId, outputNode.id, EdgeType.GENERATES);
-                        this.graph.addEdge(edge);
-                        this.canvas.renderNode(outputNode);
-                    } else {
-                        const dataUrl = typeof fig === 'string' ? fig : fig.image;
-                        const base64Match = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
-                        if (base64Match) {
-                            const outputNode = createNode(NodeType.IMAGE, '', {
-                                position,
-                                title: result.figures.length === 1 ? 'Figure' : `Figure ${i + 1}`,
-                                imageData: base64Match[2],
-                                mimeType: base64Match[1],
-                            });
-
-                            this.graph.addNode(outputNode);
-                            this.canvas.panToNodeAnimated(outputNode.id);
-                            const edge = createEdge(nodeId, outputNode.id, EdgeType.GENERATES);
-                            this.graph.addEdge(edge);
-                            this.canvas.renderNode(outputNode);
-                        }
-                    }
+                    createFigureOutputNode(fig, nodeId, i, result.figures.length, position, this.graph, this.canvas);
                 }
             }
 
@@ -1077,35 +1050,7 @@ Output ONLY the corrected Python code, no explanations.`;
                         const fig = result.figures[i];
                         const position = this.graph.autoPosition([nodeId]);
 
-                    if (typeof fig === 'object' && fig.type === 'plotly') {
-                        const outputNode = createNode(NodeType.HTML, '', {
-                            position,
-                            title: result.figures.length === 1 ? 'Plot' : `Plot ${i + 1}`,
-                            content: fig.html,
-                        });
-                        this.graph.addNode(outputNode);
-                        this.canvas.panToNodeAnimated(outputNode.id);
-                        const edge = createEdge(nodeId, outputNode.id, EdgeType.GENERATES);
-                        this.graph.addEdge(edge);
-                        this.canvas.renderNode(outputNode);
-                    } else {
-                            const dataUrl = typeof fig === 'string' ? fig : fig.image;
-                            const base64Match = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
-                            if (base64Match) {
-                                const outputNode = createNode(NodeType.IMAGE, '', {
-                                    position,
-                                    title: result.figures.length === 1 ? 'Figure' : `Figure ${i + 1}`,
-                                    imageData: base64Match[2],
-                                    mimeType: base64Match[1],
-                                });
-
-                                this.graph.addNode(outputNode);
-                                this.canvas.panToNodeAnimated(outputNode.id);
-                                const edge = createEdge(nodeId, outputNode.id, EdgeType.GENERATES);
-                                this.graph.addEdge(edge);
-                                this.canvas.renderNode(outputNode);
-                            }
-                        }
+                        createFigureOutputNode(fig, nodeId, i, result.figures.length, position, this.graph, this.canvas);
                     }
                 }
             }

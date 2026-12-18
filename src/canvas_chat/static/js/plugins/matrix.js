@@ -2353,17 +2353,6 @@ class MatrixFeature extends FeaturePlugin {
     }
 
     /**
-     * Check if any cells are being filled for a matrix node
-     * @param {string} nodeId - The matrix node ID
-     * @returns {boolean} True if cells are being filled
-     */
-    isFillingCells(nodeId) {
-        const groupId = `matrix-${nodeId}`;
-        const groupNodes = this.streamingManager.getGroupNodes(groupId);
-        return groupNodes.size > 0;
-    }
-
-    /**
      * Clear all state when switching graphs
      */
     reset() {
