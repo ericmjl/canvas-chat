@@ -19,7 +19,6 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import File, UploadFile
-from llamabot import AsyncStructuredBot
 from llamabot.components.messages import HumanMessage
 from pydantic import BaseModel, Field
 from slugify import slugify
@@ -214,9 +213,8 @@ Rules:
 
         try:
             from canvas_chat.app import (
-                copilot_extras_for_bot,
+                _make_async_bot,
                 model_supports_structured_output,
-                prepare_copilot_openai_request,
             )
 
             if not model_supports_structured_output(request.model):
@@ -228,33 +226,14 @@ Rules:
                     ),
                 )
 
-            kwargs: dict[str, Any] = {
-                "model": request.model,
-                "temperature": 0.2,
-                "max_tokens": 300,
-            }
-            if request.api_key:
-                kwargs["api_key"] = request.api_key
-            if request.base_url:
-                kwargs["base_url"] = request.base_url
-
-            kwargs = prepare_copilot_openai_request(
-                kwargs, request.model, request.api_key
-            )
-
-            extras = copilot_extras_for_bot(kwargs)
-            completion_kwargs = dict(extras)
-            mt = kwargs.get("max_tokens")
-            if mt is not None:
-                completion_kwargs["max_tokens"] = mt
-            caption_bot = AsyncStructuredBot(
+            caption_bot = _make_async_bot(
                 system_prompt=system_prompt,
                 pydantic_model=SlideCaptionTitleOutput,
-                model_name=kwargs["model"],
+                model=request.model,
+                api_key=request.api_key,
+                base_url=request.base_url,
                 temperature=0.2,
-                stream_target="none",
-                api_key=kwargs.get("api_key"),
-                **completion_kwargs,
+                max_tokens=300,
             )
             result = await caption_bot(
                 HumanMessage(content=user_prompt), num_attempts=5
@@ -319,9 +298,8 @@ Rules:
 
         try:
             from canvas_chat.app import (
-                copilot_extras_for_bot,
+                _make_async_bot,
                 model_supports_structured_output,
-                prepare_copilot_openai_request,
             )
 
             if not model_supports_structured_output(request.model):
@@ -333,33 +311,14 @@ Rules:
                     ),
                 )
 
-            kwargs: dict[str, Any] = {
-                "model": request.model,
-                "temperature": 0.2,
-                "max_tokens": 1200,
-            }
-            if request.api_key:
-                kwargs["api_key"] = request.api_key
-            if request.base_url:
-                kwargs["base_url"] = request.base_url
-
-            kwargs = prepare_copilot_openai_request(
-                kwargs, request.model, request.api_key
-            )
-
-            extras = copilot_extras_for_bot(kwargs)
-            completion_kwargs = dict(extras)
-            mt = kwargs.get("max_tokens")
-            if mt is not None:
-                completion_kwargs["max_tokens"] = mt
-            deck_bot = AsyncStructuredBot(
+            deck_bot = _make_async_bot(
                 system_prompt=system_prompt,
                 pydantic_model=DeckCaptionTitleOutput,
-                model_name=kwargs["model"],
+                model=request.model,
+                api_key=request.api_key,
+                base_url=request.base_url,
                 temperature=0.2,
-                stream_target="none",
-                api_key=kwargs.get("api_key"),
-                **completion_kwargs,
+                max_tokens=1200,
             )
             result = await deck_bot(HumanMessage(content=user_prompt), num_attempts=5)
             if result is None:
@@ -441,9 +400,8 @@ Rules:
 
         try:
             from canvas_chat.app import (
-                copilot_extras_for_bot,
+                _make_async_bot,
                 model_supports_structured_output,
-                prepare_copilot_openai_request,
             )
 
             if not model_supports_structured_output(request.model):
@@ -455,33 +413,14 @@ Rules:
                     ),
                 )
 
-            kwargs: dict[str, Any] = {
-                "model": request.model,
-                "temperature": 0.3,
-                "max_tokens": 800,
-            }
-            if request.api_key:
-                kwargs["api_key"] = request.api_key
-            if request.base_url:
-                kwargs["base_url"] = request.base_url
-
-            kwargs = prepare_copilot_openai_request(
-                kwargs, request.model, request.api_key
-            )
-
-            extras = copilot_extras_for_bot(kwargs)
-            completion_kwargs = dict(extras)
-            mt = kwargs.get("max_tokens")
-            if mt is not None:
-                completion_kwargs["max_tokens"] = mt
-            narrative_bot = AsyncStructuredBot(
+            narrative_bot = _make_async_bot(
                 system_prompt=system_prompt,
                 pydantic_model=NarrativeStyleSuggestionsOutput,
-                model_name=kwargs["model"],
+                model=request.model,
+                api_key=request.api_key,
+                base_url=request.base_url,
                 temperature=0.3,
-                stream_target="none",
-                api_key=kwargs.get("api_key"),
-                **completion_kwargs,
+                max_tokens=800,
             )
             result = await narrative_bot(
                 HumanMessage(content=user_prompt), num_attempts=5

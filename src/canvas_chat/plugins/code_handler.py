@@ -77,9 +77,7 @@ def register_endpoints(app):
 
             from canvas_chat.app import (
                 _stream_text_deltas_async_simple_bot,
-                extract_provider,
                 get_api_key_for_provider,
-                prepare_copilot_openai_request,
             )
 
             # Build system prompt with context
@@ -158,25 +156,16 @@ def register_endpoints(app):
             ]
 
             # Get API credentials
-            provider = extract_provider(request.model)
-            api_key = get_api_key_for_provider(provider, request.api_key)
-
-            kwargs = {
-                "model": request.model,
-                "temperature": 0.3,  # Lower temperature for code generation
-            }
-
-            if api_key:
-                kwargs["api_key"] = api_key
-            if request.base_url:
-                kwargs["base_url"] = request.base_url
-
-            kwargs = prepare_copilot_openai_request(kwargs, request.model, api_key)
+            api_key = get_api_key_for_provider(request.api_key)
 
             async def generate():
                 try:
                     async for content in _stream_text_deltas_async_simple_bot(
-                        messages, kwargs, temperature=0.3
+                        messages,
+                        model=request.model,
+                        api_key=api_key,
+                        base_url=request.base_url,
+                        temperature=0.3,
                     ):
                         yield {"event": "message", "data": content}
                     yield {"event": "done", "data": ""}
