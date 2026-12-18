@@ -839,18 +839,6 @@ class ModalManager {
         const node = this.app.graph.getNode(nodeId);
         if (!node) return;
 
-        // Check if node is locked by another user in multiplayer
-        if (this.app.graph.isNodeLockedByOther?.(nodeId)) {
-            this.app.showToast('This node is being edited by another user');
-            return;
-        }
-
-        // Try to acquire lock
-        if (this.app.graph.lockNode?.(nodeId) === false) {
-            this.app.showToast('Could not lock node for editing');
-            return;
-        }
-
         // Get protocol instance to access plugin methods
         const wrapped = wrapNode(node);
         if (typeof wrapped.isContentEditable === 'function' && !wrapped.isContentEditable()) {
@@ -1008,10 +996,6 @@ class ModalManager {
      * Hide the edit content modal
      */
     hideEditContentModal() {
-        // Release lock when closing modal
-        if (this.app.editingNodeId) {
-            this.app.graph.unlockNode?.(this.app.editingNodeId);
-        }
         document.getElementById('edit-content-modal').style.display = 'none';
 
         // Clear event listeners
@@ -1216,18 +1200,6 @@ class ModalManager {
         const node = this.app.graph.getNode(nodeId);
         if (!node) return;
 
-        // Check if node is locked by another user in multiplayer
-        if (this.app.graph.isNodeLockedByOther?.(nodeId)) {
-            this.app.showToast('This node is being edited by another user');
-            return;
-        }
-
-        // Try to acquire lock
-        if (this.app.graph.lockNode?.(nodeId) === false) {
-            this.app.showToast('Could not lock node for editing');
-            return;
-        }
-
         // Store the node ID for the save handler
         this.app._editTitleNodeId = nodeId;
 
@@ -1245,10 +1217,6 @@ class ModalManager {
      * Hide the edit title modal
      */
     hideEditTitleModal() {
-        // Release lock when closing modal
-        if (this.app._editTitleNodeId) {
-            this.app.graph.unlockNode?.(this.app._editTitleNodeId);
-        }
         document.getElementById('edit-title-modal').style.display = 'none';
         this.app._editTitleNodeId = null;
     }

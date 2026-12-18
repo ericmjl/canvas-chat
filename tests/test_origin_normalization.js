@@ -3,7 +3,7 @@
  * Pure functions in origin-normalization.js: no DOM, no storage.
  */
 
-import { assertEqual, assertFalse, assertNotNull, assertNull, test } from './test_setup.js';
+import { assertEqual, assertFalse, assertNotNull, assertNull, assertTrue, test } from './test_setup.js';
 import {
     CANONICAL_LOOPBACK_HOST,
     LOOPBACK_REDIRECT_GUARD_KEY,
@@ -111,3 +111,27 @@ test('planLoopbackRedirect: guard already set → loop-guard, redirect suppresse
     assertNotNull(plan.target);
     assertEqual(plan.target, `http://${CANONICAL_LOOPBACK_HOST}:7865/`);
 });
+
+import { tests } from './test_setup.js';
+
+// ============================================================
+// Runner (test_setup collects tests; run them here)
+// ============================================================
+let passed = 0;
+let failed = 0;
+for (const { name, fn } of tests) {
+    try {
+        await fn();
+        console.log(`✓ ${name}`);
+        passed++;
+    } catch (err) {
+        console.log(`✗ ${name}`);
+        console.error(`  ${err.message}`);
+        failed++;
+    }
+}
+console.log(`\n========================================`);
+console.log(`Tests passed: ${passed}`);
+console.log(`Tests failed: ${failed}`);
+console.log('========================================\n');
+process.exit(failed > 0 ? 1 : 0);

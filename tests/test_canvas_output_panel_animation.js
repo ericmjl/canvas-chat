@@ -400,3 +400,27 @@ test('Collapsed output panels still animate with their parent', () => {
     assertEqual(parseFloat(outputPanel.getAttribute('x')), 320);
     assertEqual(parseFloat(outputPanel.getAttribute('y')), 590);
 });
+
+import { tests } from './test_setup.js';
+
+// ============================================================
+// Runner (test_setup collects tests; run them here)
+// ============================================================
+let passed = 0;
+let failed = 0;
+for (const { name, fn } of tests) {
+    try {
+        await fn();
+        console.log(`✓ ${name}`);
+        passed++;
+    } catch (err) {
+        console.log(`✗ ${name}`);
+        console.error(`  ${err.message}`);
+        failed++;
+    }
+}
+console.log(`\n========================================`);
+console.log(`Tests passed: ${passed}`);
+console.log(`Tests failed: ${failed}`);
+console.log('========================================\n');
+process.exit(failed > 0 ? 1 : 0);

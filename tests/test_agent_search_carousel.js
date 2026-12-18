@@ -259,7 +259,32 @@ test('Agent note with parent_nodes creates edges from referenced nodes', () => {
     const noteEdges = edges.filter((e) => e.target === noteId);
     assertEqual(noteEdges.length, 2, 'Note should have 2 incoming edges (from both searches)');
 
-    const sources = noteEdges.map((e) => e.source).sort();
-    assertEqual(sources[0], id1, 'First edge from search node-1');
-    assertEqual(sources[1], id2, 'Second edge from search node-2');
+    const sources = noteEdges.map((e) => e.source);
+    // Order-independent: UUIDs have no meaningful sort order
+    assertTrue(sources.includes(id1), 'First edge from search node-1');
+    assertTrue(sources.includes(id2), 'Second edge from search node-2');
 });
+
+import { tests } from './test_setup.js';
+
+// ============================================================
+// Runner (test_setup collects tests; run them here)
+// ============================================================
+let passed = 0;
+let failed = 0;
+for (const { name, fn } of tests) {
+    try {
+        await fn();
+        console.log(`✓ ${name}`);
+        passed++;
+    } catch (err) {
+        console.log(`✗ ${name}`);
+        console.error(`  ${err.message}`);
+        failed++;
+    }
+}
+console.log(`\n========================================`);
+console.log(`Tests passed: ${passed}`);
+console.log(`Tests failed: ${failed}`);
+console.log('========================================\n');
+process.exit(failed > 0 ? 1 : 0);

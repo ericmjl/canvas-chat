@@ -124,29 +124,34 @@ const {
     Actions,
     HeaderButtons,
     BaseNode,
-    HumanNode,
-    AINode,
-    NoteNode,
-    // SummaryNode is now a plugin - import from summary.js if needed
-    ReferenceNode,
-    SearchNode,
-    ResearchNode,
-    HighlightNode,
-    MatrixNode,
-    CellNode,
+    // RowNode/ColumnNode/CellNode moved to register-only plugin files (row-node.js,
+    // column-node.js, cell-node.js) that do not export their classes; kept here as
+    // undefined bindings so the re-export block below stays valid.
     RowNode,
     ColumnNode,
-    FetchResultNode,
-    PdfNode,
-    OpinionNode,
-    SynthesisNode,
-    ReviewNode,
-    FactcheckNode,
-    ImageNode,
-    FlashcardNode,
-    CsvNode,
-    CodeNode,
+    CellNode,
 } = await import('../src/canvas_chat/static/js/node-protocols.js');
+
+// Node protocol classes live in their own plugin files (see AGENTS.md codebase map);
+// import each from its real home so the re-exports below stay intact.
+const { HumanNode } = await import('../src/canvas_chat/static/js/plugins/human-node.js');
+const { AINode } = await import('../src/canvas_chat/static/js/plugins/ai-node.js');
+const { NoteNode } = await import('../src/canvas_chat/static/js/plugins/note.js');
+const { ReferenceNode } = await import('../src/canvas_chat/static/js/plugins/reference.js');
+const { SearchNode } = await import('../src/canvas_chat/static/js/plugins/search-node.js');
+const { ResearchNode } = await import('../src/canvas_chat/static/js/plugins/research-node.js');
+const { HighlightNode } = await import('../src/canvas_chat/static/js/plugins/highlight-node.js');
+const { MatrixNode } = await import('../src/canvas_chat/static/js/plugins/matrix.js');
+const { FetchResultNode } = await import('../src/canvas_chat/static/js/plugins/fetch-result-node.js');
+const { PdfNode } = await import('../src/canvas_chat/static/js/plugins/pdf-node.js');
+const { OpinionNode } = await import('../src/canvas_chat/static/js/plugins/opinion-node.js');
+const { SynthesisNode } = await import('../src/canvas_chat/static/js/plugins/synthesis-node.js');
+const { ReviewNode } = await import('../src/canvas_chat/static/js/plugins/review-node.js');
+const { FactcheckNode } = await import('../src/canvas_chat/static/js/plugins/factcheck.js');
+const { ImageNode } = await import('../src/canvas_chat/static/js/plugins/image-node.js');
+const { FlashcardNode } = await import('../src/canvas_chat/static/js/plugins/flashcard-node.js');
+const { CsvNode } = await import('../src/canvas_chat/static/js/plugins/csv-node.js');
+const { CodeNode } = await import('../src/canvas_chat/static/js/plugins/code.js');
 
 // Import CRDTGraph for test utilities
 const { CRDTGraph } = await import('../src/canvas_chat/static/js/crdt-graph.js');

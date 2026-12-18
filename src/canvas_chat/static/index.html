@@ -777,8 +777,7 @@
             {
                 "imports": {
                     "yjs": "https://esm.sh/yjs@13.6.24",
-                    "y-indexeddb": "https://esm.sh/y-indexeddb@9.0.12?external=yjs",
-                    "y-webrtc": "https://esm.sh/y-webrtc@10.3.0?external=yjs"
+                    "y-indexeddb": "https://esm.sh/y-indexeddb@9.0.12?external=yjs"
                 }
             }
         </script>
@@ -787,12 +786,10 @@
             // The ?external=yjs flag ensures providers use our single Yjs instance
             import * as Y from 'yjs';
             import { IndexeddbPersistence } from 'y-indexeddb';
-            import { WebrtcProvider } from 'y-webrtc';
 
             // Expose globally for non-module scripts
             window.Y = Y;
             window.IndexeddbPersistence = IndexeddbPersistence;
-            window.WebrtcProvider = WebrtcProvider;
 
             // Signal that Yjs is ready
             window.dispatchEvent(new CustomEvent('yjs-ready'));

@@ -55,7 +55,7 @@ function createTestCodeNode(overrides = {}) {
  * Render a CodeNode and return HTML
  */
 async function renderCodeNode(nodeData) {
-    const { CodeNode } = await import('../src/canvas_chat/static/js/node-protocols.js');
+    const { CodeNode } = await import('../src/canvas_chat/static/js/plugins/code.js');
     const dom = new JSDOM('<!DOCTYPE html>');
     global.document = dom.window.document;
 
@@ -280,3 +280,27 @@ test('Self-healing only triggers after AI generation', () => {
         throw new Error(`Self-healing should NOT trigger for: ${manualTriggers.map(([key]) => key).join(', ')}`);
     }
 });
+
+import { tests } from './test_setup.js';
+
+// ============================================================
+// Runner (test_setup collects tests; run them here)
+// ============================================================
+let passed = 0;
+let failed = 0;
+for (const { name, fn } of tests) {
+    try {
+        await fn();
+        console.log(`✓ ${name}`);
+        passed++;
+    } catch (err) {
+        console.log(`✗ ${name}`);
+        console.error(`  ${err.message}`);
+        failed++;
+    }
+}
+console.log(`\n========================================`);
+console.log(`Tests passed: ${passed}`);
+console.log(`Tests failed: ${failed}`);
+console.log('========================================\n');
+process.exit(failed > 0 ? 1 : 0);

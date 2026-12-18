@@ -4,6 +4,7 @@
  */
 
 import {
+    assertDeepEqual,
     test,
     assertEqual,
     assertTrue,
@@ -22,7 +23,7 @@ test('Graph: getParents returns empty array for root node', () => {
     const graph = new TestGraph();
     graph.addNode(createTestNode('A'));
 
-    assertEqual(graph.getParents('A'), []);
+    assertDeepEqual(graph.getParents('A'), []);
 });
 
 test('Graph: getParents returns parent nodes', () => {
@@ -119,7 +120,7 @@ test('Graph: topologicalSort returns nodes in correct order', () => {
     const sorted = graph.topologicalSort();
     const ids = sorted.map((n) => n.id);
 
-    assertEqual(ids, ['A', 'B', 'C']);
+    assertDeepEqual(ids, ['A', 'B', 'C']);
 });
 
 test('Graph: topologicalSort handles multiple roots', () => {
@@ -335,7 +336,7 @@ test('Graph.isNodeVisible returns false when ancestor is collapsed', () => {
     graph.addNode(nodeB);
     graph.addEdge(createTestEdge('A', 'B'));
 
-    nodeA.collapsed = true;
+    graph.updateNode(nodeA.id, { collapsed: true });
     assertFalse(graph.isNodeVisible(nodeB.id), 'Child should be hidden when parent collapsed');
 });
 
@@ -350,7 +351,7 @@ test('Graph.isNodeVisible returns false for deep descendant when ancestor collap
     graph.addEdge(createTestEdge('A', 'B'));
     graph.addEdge(createTestEdge('B', 'C'));
 
-    nodeA.collapsed = true;
+    graph.updateNode(nodeA.id, { collapsed: true });
     assertFalse(graph.isNodeVisible(nodeC.id), 'Grandchild should be hidden when grandparent collapsed');
 });
 
@@ -371,7 +372,7 @@ test('Graph.isNodeVisible returns true for merge node if any parent path visible
     graph.addEdge(createTestEdge('C', 'D'));
 
     // Collapse B only - D should still be visible via C
-    nodeB.collapsed = true;
+    graph.updateNode(nodeB.id, { collapsed: true });
     assertTrue(graph.isNodeVisible(nodeD.id), 'Merge node should be visible if any parent path is open');
 });
 
@@ -392,8 +393,8 @@ test('Graph.isNodeVisible returns false for merge node if all parent paths colla
     graph.addEdge(createTestEdge('C', 'D'));
 
     // Collapse both B and C - D should be hidden
-    nodeB.collapsed = true;
-    nodeC.collapsed = true;
+    graph.updateNode(nodeB.id, { collapsed: true });
+    graph.updateNode(nodeC.id, { collapsed: true });
     assertFalse(graph.isNodeVisible(nodeD.id), 'Merge node should be hidden if all parent paths collapsed');
 });
 
@@ -412,7 +413,7 @@ test('Graph.countHiddenDescendants returns correct count for simple chain', () =
     graph.addEdge(createTestEdge('A', 'B'));
     graph.addEdge(createTestEdge('B', 'C'));
 
-    nodeA.collapsed = true;
+    graph.updateNode(nodeA.id, { collapsed: true });
     assertEqual(graph.countHiddenDescendants(nodeA.id), 2);
 });
 
@@ -448,11 +449,11 @@ test('Graph.countHiddenDescendants counts only hidden nodes in merge', () => {
     graph.addEdge(createTestEdge('D', 'E'));
 
     // Collapse B only - D and E still visible via C, so B's hidden count is 0
-    nodeB.collapsed = true;
+    graph.updateNode(nodeB.id, { collapsed: true });
     assertEqual(graph.countHiddenDescendants(nodeB.id), 0);
 
     // Collapse both B and C - now D and E are hidden
-    nodeC.collapsed = true;
+    graph.updateNode(nodeC.id, { collapsed: true });
     // B's descendants are D and E, both hidden
     assertEqual(graph.countHiddenDescendants(nodeB.id), 2);
 });
@@ -492,7 +493,7 @@ test('Graph.getVisibleDescendantsThroughHidden finds merge node through hidden p
     graph.addEdge(createTestEdge('C', 'D'));
 
     // Collapse B - D is still visible via C
-    nodeB.collapsed = true;
+    graph.updateNode(nodeB.id, { collapsed: true });
     const result = graph.getVisibleDescendantsThroughHidden(nodeB.id);
     assertEqual(result.length, 1);
     assertEqual(result[0].id, nodeD.id);
@@ -511,7 +512,7 @@ test('Graph.getVisibleDescendantsThroughHidden returns empty when all descendant
     graph.addEdge(createTestEdge('B', 'C'));
 
     // Collapse A - B and C are all hidden, no visible descendants through hidden
-    nodeA.collapsed = true;
+    graph.updateNode(nodeA.id, { collapsed: true });
     const result = graph.getVisibleDescendantsThroughHidden(nodeA.id);
     assertEqual(result.length, 0);
 });
@@ -537,7 +538,7 @@ test('Graph.getVisibleDescendantsThroughHidden stops at first visible node', () 
 
     // Collapse B - C is visible via D, E is also visible
     // But we should only return C (first visible), not continue to E
-    nodeB.collapsed = true;
+    graph.updateNode(nodeB.id, { collapsed: true });
     const result = graph.getVisibleDescendantsThroughHidden(nodeB.id);
     assertEqual(result.length, 1);
     assertEqual(result[0].id, nodeC.id);
@@ -584,7 +585,7 @@ test('Graph.getVisibleAncestorsThroughHidden finds collapsed parent', () => {
 
     // Collapse A - C's visible ancestor through hidden path is A
     // (B is hidden, A is visible and collapsed)
-    nodeA.collapsed = true;
+    graph.updateNode(nodeA.id, { collapsed: true });
 
     // For C, its parent B is hidden, so we traverse upward
     // B's parent A is visible (root)
@@ -611,7 +612,7 @@ test('Graph.getVisibleAncestorsThroughHidden returns both visible parents for me
 
     // Collapse B - D is visible via C
     // D's parents B and C are both visible (B is collapsed but still visible)
-    nodeB.collapsed = true;
+    graph.updateNode(nodeB.id, { collapsed: true });
 
     const result = graph.getVisibleAncestorsThroughHidden(nodeD.id);
     // Both parents B and C are visible
@@ -643,7 +644,7 @@ test('Graph.getVisibleAncestorsThroughHidden traverses through hidden nodes', ()
     // Collapse B - C is hidden, D is visible via E
     // D's parent C is hidden, should traverse upward to find B (collapsed, visible)
     // D's parent E is visible
-    nodeB.collapsed = true;
+    graph.updateNode(nodeB.id, { collapsed: true });
 
     const result = graph.getVisibleAncestorsThroughHidden(nodeD.id);
     // C is hidden, its parent B is visible (collapsed)
@@ -662,3 +663,27 @@ test('Graph.getVisibleAncestorsThroughHidden returns empty for root node', () =>
     const result = graph.getVisibleAncestorsThroughHidden(nodeA.id);
     assertEqual(result.length, 0);
 });
+
+import { tests } from './test_setup.js';
+
+// ============================================================
+// Runner (test_setup collects tests; run them here)
+// ============================================================
+let passed = 0;
+let failed = 0;
+for (const { name, fn } of tests) {
+    try {
+        await fn();
+        console.log(`✓ ${name}`);
+        passed++;
+    } catch (err) {
+        console.log(`✗ ${name}`);
+        console.error(`  ${err.message}`);
+        failed++;
+    }
+}
+console.log(`\n========================================`);
+console.log(`Tests passed: ${passed}`);
+console.log(`Tests failed: ${failed}`);
+console.log('========================================\n');
+process.exit(failed > 0 ? 1 : 0);

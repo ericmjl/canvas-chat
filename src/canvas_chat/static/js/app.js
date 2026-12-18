@@ -647,9 +647,7 @@ class App {
             .on('nodeSelect', this.handleNodeSelect.bind(this))
             .on('nodeDeselect', this.handleNodeDeselect.bind(this))
             .on('nodeMove', this.handleNodeMove.bind(this))
-            .on('nodeDrag', this.handleNodeDrag.bind(this)) // Real-time drag for multiplayer
             .on('nodeResize', this.handleNodeResize.bind(this))
-            .on('nodeResizing', this.handleNodeResizing.bind(this)) // Real-time resize for multiplayer
             .on('nodeReply', this.handleNodeReply.bind(this))
             .on('nodeBranch', this.handleNodeBranch.bind(this))
             .on('nodeSummarize', this.handleNodeSummarize.bind(this))
@@ -1270,11 +1268,6 @@ class App {
         });
         searchInput.addEventListener('keydown', (e) => {
             this.handleSearchKeydown(e);
-        });
-
-        // Release all locks on page unload (multiplayer cleanup)
-        window.addEventListener('beforeunload', () => {
-            this.graph.releaseAllLocks?.();
         });
 
         this.setupRelationshipPanel();
@@ -2957,30 +2950,6 @@ class App {
     }
 
     /**
-     * Handle real-time node dragging (for multiplayer sync).
-     * Updates graph position during drag, throttled to avoid network spam.
-     * @param nodeId
-     * @param newPos
-     */
-    handleNodeDrag(nodeId, newPos) {
-        // Only sync if multiplayer is enabled
-        const status = this.graph.getMultiplayerStatus?.();
-        if (!status?.enabled) return;
-
-        // Throttle updates to ~60fps (every 16ms) for smooth experience
-        const now = Date.now();
-        if (!this._lastDragSync) this._lastDragSync = {};
-
-        if (this._lastDragSync[nodeId] && now - this._lastDragSync[nodeId] < 16) {
-            return; // Skip this update, too soon
-        }
-        this._lastDragSync[nodeId] = now;
-
-        // Update graph position (will sync via CRDT)
-        this.graph.updateNode(nodeId, { position: newPos });
-    }
-
-    /**
      *
      * @param nodeId
      * @param width
@@ -2989,31 +2958,6 @@ class App {
     handleNodeResize(nodeId, width, height) {
         this.graph.updateNode(nodeId, { width, height });
         this.saveSession();
-    }
-
-    /**
-     * Handle real-time node resizing (for multiplayer sync).
-     * Updates graph dimensions during resize, throttled to avoid network spam.
-     * @param nodeId
-     * @param width
-     * @param height
-     */
-    handleNodeResizing(nodeId, width, height) {
-        // Only sync if multiplayer is enabled
-        const status = this.graph.getMultiplayerStatus?.();
-        if (!status?.enabled) return;
-
-        // Throttle updates to ~60fps (every 16ms) for smooth experience
-        const now = Date.now();
-        if (!this._lastResizeSync) this._lastResizeSync = {};
-
-        if (this._lastResizeSync[nodeId] && now - this._lastResizeSync[nodeId] < 16) {
-            return; // Skip this update, too soon
-        }
-        this._lastResizeSync[nodeId] = now;
-
-        // Update graph dimensions (will sync via CRDT)
-        this.graph.updateNode(nodeId, { width, height });
     }
 
     /**
@@ -3956,9 +3900,6 @@ class App {
      * Leave/disable multiplayer session
      */
     leaveMultiplayer() {
-        if (!this.graph.disableMultiplayer) return;
-
-        this.graph.disableMultiplayer();
         this.updateMultiplayerUI(false);
         this.showToast('Left multiplayer session');
         console.log('Multiplayer disabled');

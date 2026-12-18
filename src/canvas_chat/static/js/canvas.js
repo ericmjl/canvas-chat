@@ -1052,9 +1052,6 @@ class Canvas {
 
             // Update edges
             this.updateEdgesForNode(this.draggedNode.id, { x: newX, y: newY });
-
-            // Callback for real-time sync (e.g., multiplayer)
-            this.emit('nodeDrag', this.draggedNode.id, { x: newX, y: newY });
         }
     }
 
@@ -2675,9 +2672,6 @@ class Canvas {
                         outputPanel.setAttribute('x', panelX);
                         outputPanel.setAttribute('y', panelY);
                     }
-
-                    // Notify for real-time multiplayer sync
-                    this.emit('nodeResizing', node.id, newWidth, newHeight);
                 };
 
                 const onMouseUp = () => {

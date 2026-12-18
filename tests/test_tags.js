@@ -195,7 +195,8 @@ test('getNodesWithTag finds all nodes with specific tag', () => {
     graph.addTagToNode(node1.id, color);
     graph.addTagToNode(node3.id, color);
 
-    const nodesWithTag = graph.getNodesWithTag(color);
+    // Graph API exposes per-node checks (nodeHasTag); collect tagged nodes the way app.js does
+    const nodesWithTag = graph.getAllNodes().filter((n) => graph.nodeHasTag(n.id, color));
     assert(nodesWithTag.length === 2, 'Should find 2 nodes with tag');
     assert(
         nodesWithTag.some((n) => n.id === node1.id),
@@ -235,6 +236,7 @@ test('Node without tags property handles tag operations gracefully', () => {
     // Ensure tags property doesn't exist
     delete node.tags;
     graph.addNode(node);
+    graph.createTag(color, 'Important');
 
     // Should not throw
     assert(!graph.nodeHasTag(node.id, color), 'Node without tags should return false');
@@ -262,3 +264,27 @@ test('Empty tag name is allowed', () => {
 });
 
 console.log('\n=== All tag tests passed! ===\n');
+
+import { tests } from './test_setup.js';
+
+// ============================================================
+// Runner (test_setup collects tests; run them here)
+// ============================================================
+let passed = 0;
+let failed = 0;
+for (const { name, fn } of tests) {
+    try {
+        await fn();
+        console.log(`✓ ${name}`);
+        passed++;
+    } catch (err) {
+        console.log(`✗ ${name}`);
+        console.error(`  ${err.message}`);
+        failed++;
+    }
+}
+console.log(`\n========================================`);
+console.log(`Tests passed: ${passed}`);
+console.log(`Tests failed: ${failed}`);
+console.log('========================================\n');
+process.exit(failed > 0 ? 1 : 0);

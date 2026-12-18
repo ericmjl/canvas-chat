@@ -197,7 +197,7 @@ function escapeHtmlText(text) {
  * @param {Object} matrixNode - The matrix node
  * @returns {string} Markdown table representation
  */
-function formatMatrixAsText(matrixNode) {
+export function formatMatrixAsText(matrixNode) {
     const { context, rowItems, colItems, cells } = matrixNode;
 
     let text = `## ${context}\n\n`;
@@ -451,11 +451,6 @@ export const DOM_DELTA_PIXEL = 0;
 export const DOM_DELTA_LINE = 1;
 /** WheelEvent.deltaMode: page height multiples. */
 export const DOM_DELTA_PAGE = 2;
-
-/**
- * Default Settings slider value (0–100). 50 matches the former slider maximum (5.0× internal multiplier).
- */
-export const DEFAULT_ZOOM_WHEEL_SENSITIVITY = 50;
 
 /**
  * Convert wheel deltaY to pixel-equivalent so zoom steps are consistent across

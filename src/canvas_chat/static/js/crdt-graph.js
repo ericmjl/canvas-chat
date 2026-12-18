@@ -46,23 +46,6 @@ function clipForContext(text) {
  */
 
 /**
- * Node lock info for collaborative editing
- * @typedef {Object} NodeLock
- * @property {number} clientId - Yjs client ID that holds the lock
- * @property {number} timestamp - When the lock was acquired
- * @property {boolean} [isOurs] - Whether this client holds the lock
- */
-
-/**
- * Multiplayer connection status
- * @typedef {Object} MultiplayerStatus
- * @property {boolean} enabled - Whether multiplayer is enabled
- * @property {boolean} [connected] - Whether connected to signaling
- * @property {string} [room] - Room name
- * @property {number} [peers] - Number of connected peers
- */
-
-/**
  * Message format for context resolution
  * @typedef {Object} ContextMessage
  * @property {'user'|'assistant'} role - Message role
@@ -236,233 +219,6 @@ class CRDTGraph extends EventEmitter {
         } catch (error) {
             console.error('[CRDTGraph] Failed to enable persistence:', error);
             // Continue without persistence - still usable in memory
-        }
-    }
-
-    // =========================================================================
-    // WebRTC Multiplayer
-    // =========================================================================
-
-    /**
-     * Enable WebRTC-based multiplayer sync.
-     * Peers with the same room ID will sync in real-time via WebRTC.
-     *
-     * @param {string} roomId - Room identifier (defaults to sessionId)
-     * @param {Object} options - WebrtcProvider options
-     * @returns {Object|null} - WebrtcProvider instance or null if unavailable
-     */
-    enableMultiplayer(roomId = null, options = {}) {
-        if (typeof WebrtcProvider === 'undefined') {
-            console.warn('[CRDTGraph] WebrtcProvider not available, skipping multiplayer');
-            return null;
-        }
-
-        // Use session ID as room ID by default
-        const room = roomId || this.sessionId;
-        if (!room) {
-            console.warn('[CRDTGraph] No room ID, skipping multiplayer');
-            return null;
-        }
-
-        // Build signaling server URL
-        // Default to local signaling server, can be overridden in options
-        const signalingUrl = options.signaling || this._getSignalingUrl();
-
-        console.log('%c[CRDTGraph] Enabling multiplayer', 'color: #2196F3; font-weight: bold');
-        console.log('[CRDTGraph] Room:', room);
-        console.log('[CRDTGraph] Signaling:', signalingUrl);
-
-        try {
-            // Create WebRTC provider
-            this.webrtcProvider = new WebrtcProvider(room, this.ydoc, {
-                signaling: [signalingUrl],
-                // Password for encrypted signaling (optional)
-                password: options.password || null,
-                // Max connections (default 20-35 with random factor)
-                maxConns: options.maxConns || 20 + Math.floor(Math.random() * 15),
-                // Filter browser tab connections (use BroadcastChannel instead)
-                filterBcConns: options.filterBcConns !== false,
-                ...options,
-            });
-
-            // Log connection events
-            this.webrtcProvider.on('synced', ({ synced }) => {
-                console.log('[CRDTGraph] WebRTC synced:', synced);
-            });
-
-            this.webrtcProvider.on('peers', ({ added, removed, webrtcPeers, bcPeers }) => {
-                console.log('[CRDTGraph] Peers changed:', {
-                    added: added.length,
-                    removed: removed.length,
-                    webrtc: webrtcPeers.length,
-                    broadcast: bcPeers.length,
-                });
-            });
-
-            console.log('[CRDTGraph] Multiplayer enabled');
-            return this.webrtcProvider;
-        } catch (error) {
-            console.error('[CRDTGraph] Failed to enable multiplayer:', error);
-            return null;
-        }
-    }
-
-    /**
-     * Disable WebRTC multiplayer.
-     * @returns {void}
-     */
-    disableMultiplayer() {
-        if (this.webrtcProvider) {
-            console.log('[CRDTGraph] Disabling multiplayer');
-            this.webrtcProvider.destroy();
-            this.webrtcProvider = null;
-        }
-    }
-
-    /**
-     * Get the current signaling server URL.
-     * Uses the current page's host for the signaling endpoint.
-     * @returns {string}
-     */
-    _getSignalingUrl() {
-        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-        const host = window.location.host;
-        return `${protocol}//${host}/signal`;
-    }
-
-    /**
-     * Get multiplayer connection status.
-     * @returns {Object} Status with peer counts and connection state
-     */
-    getMultiplayerStatus() {
-        if (!this.webrtcProvider) {
-            return { enabled: false, peers: 0, connected: false };
-        }
-
-        return {
-            enabled: true,
-            connected: this.webrtcProvider.connected,
-            room: this.webrtcProvider.roomName,
-            peers: this.webrtcProvider.awareness?.getStates().size - 1 || 0,
-        };
-    }
-
-    // =========================================================================
-    // Node Locking (for collaborative editing)
-    // =========================================================================
-
-    /**
-     * Get the awareness instance for presence/locking.
-     * @returns {Object|null} Yjs Awareness instance or null if not in multiplayer
-     */
-    getAwareness() {
-        return this.webrtcProvider?.awareness || null;
-    }
-
-    /**
-     * Lock a node for editing by this client.
-     * @param {string} nodeId - The node to lock
-     * @returns {boolean} True if lock acquired, false if already locked by another
-     */
-    lockNode(nodeId) {
-        const awareness = this.getAwareness();
-        if (!awareness) return true; // No multiplayer, always allow
-
-        // Check if already locked by another client
-        const lockInfo = this.getNodeLock(nodeId);
-        if (lockInfo && lockInfo.clientId !== awareness.clientID) {
-            console.log(`[CRDTGraph] Node ${nodeId} is locked by client ${lockInfo.clientId}`);
-            return false;
-        }
-
-        // Acquire lock
-        const currentState = awareness.getLocalState() || {};
-        const lockedNodes = { ...(currentState.lockedNodes || {}) };
-        lockedNodes[nodeId] = {
-            clientId: awareness.clientID,
-            timestamp: Date.now(),
-        };
-
-        awareness.setLocalState({
-            ...currentState,
-            lockedNodes,
-        });
-
-        console.log(`[CRDTGraph] Locked node ${nodeId}`);
-        return true;
-    }
-
-    /**
-     * Release a lock on a node.
-     * @param {string} nodeId - The node to unlock
-     */
-    unlockNode(nodeId) {
-        const awareness = this.getAwareness();
-        if (!awareness) return;
-
-        const currentState = awareness.getLocalState() || {};
-        const lockedNodes = { ...(currentState.lockedNodes || {}) };
-
-        // Only unlock if we own the lock
-        if (lockedNodes[nodeId]?.clientId === awareness.clientID) {
-            delete lockedNodes[nodeId];
-
-            awareness.setLocalState({
-                ...currentState,
-                lockedNodes,
-            });
-
-            console.log(`[CRDTGraph] Unlocked node ${nodeId}`);
-        }
-    }
-
-    /**
-     * Check if a node is locked and by whom.
-     * @param {string} nodeId - The node to check
-     * @returns {Object|null} Lock info { clientId, timestamp } or null if not locked
-     */
-    getNodeLock(nodeId) {
-        const awareness = this.getAwareness();
-        if (!awareness) return null;
-
-        // Check all clients' awareness states
-        for (const [clientId, state] of awareness.getStates()) {
-            if (state.lockedNodes?.[nodeId]) {
-                return {
-                    clientId,
-                    timestamp: state.lockedNodes[nodeId].timestamp,
-                    isOurs: clientId === awareness.clientID,
-                };
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Check if a node is locked by another client (not us).
-     * @param {string} nodeId - The node to check
-     * @returns {boolean} True if locked by another client
-     */
-    isNodeLockedByOther(nodeId) {
-        const lock = this.getNodeLock(nodeId);
-        return lock !== null && !lock.isOurs;
-    }
-
-    /**
-     * Release all locks held by this client.
-     * Call this on disconnect or page unload.
-     */
-    releaseAllLocks() {
-        const awareness = this.getAwareness();
-        if (!awareness) return;
-
-        const currentState = awareness.getLocalState() || {};
-        if (currentState.lockedNodes && Object.keys(currentState.lockedNodes).length > 0) {
-            awareness.setLocalState({
-                ...currentState,
-                lockedNodes: {},
-            });
-            console.log('[CRDTGraph] Released all locks');
         }
     }
 
@@ -1062,22 +818,28 @@ class CRDTGraph extends EventEmitter {
      * @returns {void}
      */
     removeEdge(edgeId) {
-        this._removeEdgeById(edgeId);
+        const removed = this._removeEdgeById(edgeId);
         this._rebuildIndexes();
+        if (removed) {
+            // Notify subscribers so canvas removes edge DOM (same contract as removeNode)
+            this.emit('edgeRemoved', edgeId);
+        }
     }
 
     /**
      * Internal helper to remove edge by ID
      * @param edgeId
+     * @returns {boolean} True if an edge with the given ID was found and removed
      */
     _removeEdgeById(edgeId) {
         for (let i = 0; i < this.yEdges.length; i++) {
             const yEdge = this.yEdges.get(i);
             if (isYMap(yEdge) && yEdge.get('id') === edgeId) {
                 this.yEdges.delete(i);
-                return;
+                return true;
             }
         }
+        return false;
     }
 
     /**
@@ -1141,6 +903,7 @@ class CRDTGraph extends EventEmitter {
         const children = this.getChildren(nodeId);
 
         for (const child of children) {
+            if (visited.has(child.id)) continue; // merge nodes: dedup across parent paths
             descendants.push(child);
             descendants.push(...this.getDescendants(child.id, visited));
         }
@@ -1182,7 +945,9 @@ class CRDTGraph extends EventEmitter {
      * @returns {number} Number of hidden descendants
      */
     countHiddenDescendants(nodeId) {
-        const descendants = this.getDescendants(nodeId, new Set([nodeId]));
+        // Fresh visited set: getDescendants skips the start node via its own guard,
+        // so seeding with nodeId would make the traversal return nothing.
+        const descendants = this.getDescendants(nodeId, new Set());
         // Count only those that are not visible via another path
         return descendants.filter((d) => !this.isNodeVisible(d.id)).length;
     }

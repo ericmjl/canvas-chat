@@ -8,6 +8,7 @@
 import { JSDOM } from 'jsdom';
 
 import {
+    assertDeepEqual,
     assertEqual,
     assertFalse,
     assertNotNull,
@@ -167,7 +168,7 @@ test('run: loopback page with no data → guard set, redirect to localhost with 
     const result = await runLoopbackNormalization(h.deps);
     assertEqual(result.handled, true);
     assertEqual(result.outcome, 'redirected');
-    assertEqual(h.redirects, ['http://localhost:7865/?session=abc&multiplayer=true']);
+    assertDeepEqual(h.redirects, ['http://localhost:7865/?session=abc&multiplayer=true']);
     assertNotNull(h.store.get(LOOPBACK_REDIRECT_GUARD_KEY));
 });
 
@@ -175,7 +176,7 @@ test('run: 0.0.0.0 with no data → redirects; modal stays hidden', async () => 
     const h = makeHarness({ href: 'http://0.0.0.0:7865/', sessions: [] });
     const result = await runLoopbackNormalization(h.deps);
     assertEqual(result.outcome, 'redirected');
-    assertEqual(h.redirects, ['http://localhost:7865/']);
+    assertDeepEqual(h.redirects, ['http://localhost:7865/']);
     assertEqual(h.document.getElementById('loopback-migration-modal').style.display, 'none');
 });
 
@@ -204,7 +205,7 @@ test('run: modal Continue → guard set, modal hidden, redirect', async () => {
     h.document.getElementById(MIGRATION_CONTINUE_ID).click();
     await Promise.resolve();
 
-    assertEqual(h.redirects, ['http://localhost:7865/']);
+    assertDeepEqual(h.redirects, ['http://localhost:7865/']);
     assertNotNull(h.store.get(LOOPBACK_REDIRECT_GUARD_KEY));
     assertEqual(h.document.getElementById('loopback-migration-modal').style.display, 'none');
 });
@@ -216,7 +217,7 @@ test('run: modal close (×) behaves like Continue', async () => {
     h.document.querySelector('#loopback-migration-modal .modal-close').click();
     await Promise.resolve();
 
-    assertEqual(h.redirects, ['http://localhost:7865/']);
+    assertDeepEqual(h.redirects, ['http://localhost:7865/']);
 });
 
 test('run: modal Export → calls onExport once, marks button, does NOT redirect', async () => {
@@ -261,7 +262,7 @@ test('run: data present but modal missing from DOM → falls back to guarded red
     const h = makeHarness({ href: 'http://127.0.0.1:7865/', sessions: [{}], withModal: false });
     const result = await runLoopbackNormalization(h.deps);
     assertEqual(result.outcome, 'modal');
-    assertEqual(h.redirects, ['http://localhost:7865/']);
+    assertDeepEqual(h.redirects, ['http://localhost:7865/']);
     assertNotNull(h.store.get(LOOPBACK_REDIRECT_GUARD_KEY));
 });
 
@@ -273,3 +274,27 @@ test('run: only unsaved CRDT drafts (no sessions) still triggers the modal', asy
     assertEqual(h.document.getElementById('loopback-migration-count').textContent, '1 unsaved draft');
     assertFalse(h.redirects.length > 0);
 });
+
+import { tests } from './test_setup.js';
+
+// ============================================================
+// Runner (test_setup collects tests; run them here)
+// ============================================================
+let passed = 0;
+let failed = 0;
+for (const { name, fn } of tests) {
+    try {
+        await fn();
+        console.log(`✓ ${name}`);
+        passed++;
+    } catch (err) {
+        console.log(`✗ ${name}`);
+        console.error(`  ${err.message}`);
+        failed++;
+    }
+}
+console.log(`\n========================================`);
+console.log(`Tests passed: ${passed}`);
+console.log(`Tests failed: ${failed}`);
+console.log('========================================\n');
+process.exit(failed > 0 ? 1 : 0);
