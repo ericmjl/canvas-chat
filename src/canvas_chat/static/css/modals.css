@@ -564,26 +564,6 @@
 
 /* Tooltip styles for context menu could go here */
 
-/* Loading state for nodes */
-.node.loading .node-content::after {
-    content: '';
-    display: inline-block;
-    width: 16px;
-    height: 16px;
-    border: 2px solid var(--text-muted);
-    border-top-color: transparent;
-    border-radius: 50%;
-    animation: spin 0.8s linear infinite;
-    margin-left: 8px;
-    vertical-align: middle;
-}
-
-@keyframes spin {
-    to {
-        transform: rotate(360deg);
-    }
-}
-
 /* Empty state */
 .empty-state {
     position: absolute;
@@ -1186,11 +1166,6 @@ kbd {
     font-size: 13px;
     font-weight: 500;
     color: var(--text-primary);
-}
-
-.committee-suggestions-header .secondary-btn {
-    white-space: nowrap;
-    flex-shrink: 0;
 }
 
 .committee-suggestions-container {
