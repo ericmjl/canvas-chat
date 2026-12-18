@@ -480,6 +480,24 @@ class Storage {
     }
 
     /**
+     * Get API key for a model ID (e.g. "openai/gpt-4o", "dall-e-3").
+     * DALL-E image models always use the OpenAI key; otherwise the provider
+     * is the part of the model ID before the first "/".
+     * @param {string|null|undefined} model - Model ID
+     * @returns {string|null} - API key or null if not configured
+     */
+    getApiKeyForModel(model) {
+        if (!model) return null;
+
+        if (model.startsWith('dall-e')) {
+            return this.getApiKeyForProvider('openai');
+        }
+
+        const provider = model.split('/')[0].toLowerCase();
+        return this.getApiKeyForProvider(provider);
+    }
+
+    /**
      * Check if any LLM API keys are configured (excludes Exa which is search-only)
      * @returns {boolean} - True if at least one LLM provider key is configured
      */

@@ -1,4 +1,3 @@
-/* global _NodeType, _DEFAULT_NODE_SIZES */
 /**
  * Node Protocol Pattern - Plugin Architecture for Canvas-Chat
  *

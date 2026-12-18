@@ -84,20 +84,6 @@ export async function renderPageToCanvas(pdfDoc, pageNum, canvas, scale = 1.5) {
     return { viewport };
 }
 
-/**
- * Render one page to canvas only (no text layer).
- * Text selection is provided via the output panel with extracted text.
- * @param {import('pdfjs-dist').PDFDocumentProxy} pdfDoc
- * @param {number} pageNum - 1-based page number
- * @param {HTMLCanvasElement} canvasEl
- * @param _textLayerEl
- * @param {number} [scale=1.5]
- * @returns {Promise<void>}
- */
-export async function renderPageWithTextLayer(pdfDoc, pageNum, canvasEl, _textLayerEl, scale = 1.5) {
-    await renderPageToCanvas(pdfDoc, pageNum, canvasEl, scale);
-}
-
 // -----------------------------------------------------------------------------
 // IndexedDB storage for uploaded PDFs (by node id)
 // -----------------------------------------------------------------------------

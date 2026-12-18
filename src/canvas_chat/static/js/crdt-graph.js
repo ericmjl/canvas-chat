@@ -2024,7 +2024,6 @@ class CRDTGraph extends EventEmitter {
     verticalTreeLayout(dimensions = new Map()) {
         const VERTICAL_GAP = 60;
         const HORIZONTAL_GAP = 50;
-        const ITERATIONS = 3;
 
         const allNodes = this.getAllNodes();
         if (allNodes.length === 0) return;
