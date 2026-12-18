@@ -118,24 +118,3 @@ class UrlFetchRegistry:
                     continue
 
         return None
-
-    @classmethod
-    def get_all_handlers(cls) -> list[dict]:
-        """Get all registered handlers.
-
-        Returns:
-            List of handler config dicts
-        """
-        return list(cls._handlers.values())
-
-    @classmethod
-    def get_handler_by_id(cls, handler_id: str) -> dict | None:
-        """Get a handler by ID.
-
-        Args:
-            handler_id: Handler ID
-
-        Returns:
-            Handler config dict, or None if not found
-        """
-        return cls._handlers.get(handler_id)

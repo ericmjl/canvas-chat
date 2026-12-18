@@ -1736,7 +1736,7 @@ async def get_provider_models(request: ProviderModelsRequest) -> list[ModelInfo]
 
 
 @app.post("/api/chat")
-async def chat(request: ChatRequest, http_request: Request):
+async def chat(request: ChatRequest):
     """
     Stream a chat completion response.
 
@@ -2086,7 +2086,7 @@ class AgentCompletionRequest(BaseModel):
 
 
 @app.post("/api/agent/completion")
-async def agent_completion(request: AgentCompletionRequest, http_request: Request):
+async def agent_completion(request: AgentCompletionRequest):
     """Stateless LLM proxy for the frontend-driven agent loop.
 
     Makes a single litellm.acompletion call with streaming, streams text
@@ -2189,7 +2189,7 @@ async def agent_completion(request: AgentCompletionRequest, http_request: Reques
 
 
 @app.post("/api/agent")
-async def agent(request: AgentRequest, http_request: Request):
+async def agent(request: AgentRequest):
     """Agent endpoint with tool calling support.
 
     Runs a ReAct-style loop: LLM call -> tool execution -> result feedback -> repeat.
