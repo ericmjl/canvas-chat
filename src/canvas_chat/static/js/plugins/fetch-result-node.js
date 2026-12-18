@@ -98,7 +98,7 @@ class FetchResultNode extends BaseNode {
         // Support both old format (youtubeVideoId) and new format (metadata.video_id)
         const videoId = this.node.youtubeVideoId || metadata.video_id;
 
-        if (contentType === 'youtube' && videoId) {
+        if (videoId && (contentType === 'youtube' || this.node.youtubeVideoId)) {
             const embedUrl = `https://www.youtube.com/embed/${videoId}`;
 
             return `

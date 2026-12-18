@@ -153,7 +153,7 @@ test('FetchResultNode getTypeLabel returns correct label for content types', () 
     assertEqual(new FetchResultNode(youtubeNode).getTypeLabel(), 'YouTube Video');
     assertEqual(new FetchResultNode(pdfNode).getTypeLabel(), 'PDF');
     assertEqual(new FetchResultNode(gitNode).getTypeLabel(), 'Git Repository');
-    assertEqual(new FetchResultNode(defaultNode).getTypeLabel(), 'Fetched');
+    assertEqual(new FetchResultNode(defaultNode).getTypeLabel(), 'Fetched Content');
 });
 
 test('FetchResultNode getTypeIcon returns correct icon for content types', () => {
@@ -176,3 +176,27 @@ test('FetchResultNode getTypeIcon returns correct icon for content types', () =>
 });
 
 // Tests are automatically collected by the test runner
+
+import { tests } from './test_setup.js';
+
+// ============================================================
+// Runner (test_setup collects tests; run them here)
+// ============================================================
+let passed = 0;
+let failed = 0;
+for (const { name, fn } of tests) {
+    try {
+        await fn();
+        console.log(`✓ ${name}`);
+        passed++;
+    } catch (err) {
+        console.log(`✗ ${name}`);
+        console.error(`  ${err.message}`);
+        failed++;
+    }
+}
+console.log(`\n========================================`);
+console.log(`Tests passed: ${passed}`);
+console.log(`Tests failed: ${failed}`);
+console.log('========================================\n');
+process.exit(failed > 0 ? 1 : 0);

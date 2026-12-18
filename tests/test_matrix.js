@@ -387,7 +387,8 @@ const mockCanvas = {
     escapeHtml: (text) => {
         if (text == null) return '';
         return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    }
+    },
+    renderMarkdown: (md) => md
 };
 
 test('MatrixNode renderContent: includes resize handle', () => {
@@ -434,3 +435,27 @@ test('MatrixNode renderContent: no style attr when indexColWidth not set', () =>
     // The table should start without a style attribute
     assertTrue(html.includes('<table class="matrix-table"><thead>'), 'Table should have no style attr');
 });
+
+import { tests } from './test_setup.js';
+
+// ============================================================
+// Runner (test_setup collects tests; run them here)
+// ============================================================
+let passed = 0;
+let failed = 0;
+for (const { name, fn } of tests) {
+    try {
+        await fn();
+        console.log(`✓ ${name}`);
+        passed++;
+    } catch (err) {
+        console.log(`✗ ${name}`);
+        console.error(`  ${err.message}`);
+        failed++;
+    }
+}
+console.log(`\n========================================`);
+console.log(`Tests passed: ${passed}`);
+console.log(`Tests failed: ${failed}`);
+console.log('========================================\n');
+process.exit(failed > 0 ? 1 : 0);

@@ -14,6 +14,15 @@ import { test, assertEqual, assertTrue } from './test_setup.js';
 import { findScrollableContainer } from '../src/canvas_chat/static/js/scroll-utils.js';
 import { JSDOM } from 'jsdom';
 
+// jsdom's getComputedStyle does not apply <style> blocks; the per-test stubs below
+// reflect the overflow declared in each test's style block.
+function stubComputedStyle(dom, classesWithAuto) {
+    dom.window.getComputedStyle = (el) => {
+        const auto = classesWithAuto.some((cls) => el.classList.contains(cls));
+        return { overflowY: auto ? 'auto' : 'visible', overflowX: auto ? 'auto' : 'visible' };
+    };
+}
+
 // ============================================================
 // Test: Prefers ancestor with actual overflow over closer element without
 // ============================================================
@@ -65,6 +74,8 @@ test('findScrollableContainer: finds scrollable node-content when code-display h
         </div>
     `);
 
+    stubComputedStyle(dom, ['node-content', 'code-display']);
+
     // Set up global window
     global.window = dom.window;
 
@@ -103,6 +114,8 @@ test('findScrollableContainer: finds code-display when it has actual overflow', 
         </div>
     `);
 
+    stubComputedStyle(dom, ['node-content', 'code-display']);
+
     // Set up global window
     global.window = dom.window;
 
@@ -139,6 +152,8 @@ test('findScrollableContainer: prefers deeper element when both have overflow', 
             </div>
         </div>
     `);
+
+    stubComputedStyle(dom, ['node-content', 'code-display']);
 
     // Set up global window
     global.window = dom.window;
@@ -179,6 +194,8 @@ test('findScrollableContainer: handles horizontal scroll', () => {
         </div>
     `);
 
+    stubComputedStyle(dom, ['code-display']);
+
     // Set up global window
     global.window = dom.window;
 
@@ -200,3 +217,27 @@ test('findScrollableContainer: handles horizontal scroll', () => {
         `Should find code-display with horizontal overflow, but found: ${result?.className}`
     );
 });
+
+import { tests } from './test_setup.js';
+
+// ============================================================
+// Runner (test_setup collects tests; run them here)
+// ============================================================
+let passed = 0;
+let failed = 0;
+for (const { name, fn } of tests) {
+    try {
+        await fn();
+        console.log(`✓ ${name}`);
+        passed++;
+    } catch (err) {
+        console.log(`✗ ${name}`);
+        console.error(`  ${err.message}`);
+        failed++;
+    }
+}
+console.log(`\n========================================`);
+console.log(`Tests passed: ${passed}`);
+console.log(`Tests failed: ${failed}`);
+console.log('========================================\n');
+process.exit(failed > 0 ? 1 : 0);
