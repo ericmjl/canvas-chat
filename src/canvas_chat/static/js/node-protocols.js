@@ -55,6 +55,87 @@ const HeaderButtons = {
 };
 
 /**
+ * Shared protocol spec for the streaming AI-response node types
+ * (ai, opinion, review, synthesis), which all share the same action bar,
+ * stop/continue support, and header buttons.
+ */
+const STREAMING_RESPONSE_SPEC = {
+    actions: [Actions.REPLY, Actions.SUMMARIZE, Actions.CREATE_FLASHCARDS, Actions.COPY],
+    stopContinue: true,
+    headerButtons: [
+        HeaderButtons.NAV_PARENT,
+        HeaderButtons.NAV_CHILD,
+        HeaderButtons.COLLAPSE,
+        HeaderButtons.STOP,
+        HeaderButtons.CONTINUE,
+        HeaderButtons.RESET_SIZE,
+        HeaderButtons.FIT_VIEWPORT,
+        HeaderButtons.DELETE,
+    ],
+};
+
+/**
+ * Create a node protocol class from a small spec.
+ *
+ * Used by the built-in node plugin files (ai-node.js, opinion-node.js,
+ * row-node.js, ...) which differ only in their label, icon, and which
+ * actions/header buttons they show. Spec fields left undefined fall back to
+ * the BaseNode default, exactly as if the file had declared a subclass
+ * overriding only the specified methods.
+ *
+ * @param {Object} spec - Protocol overrides
+ * @param {string} spec.label - Header label returned by getTypeLabel
+ * @param {string} spec.icon - Emoji returned by getTypeIcon
+ * @param {Array<{id: string, label: string, title: string}>} [spec.actions] - Action bar (default: BaseNode.getActions())
+ * @param {boolean} [spec.stopContinue] - Supports stop/continue (default: BaseNode.supportsStopContinue())
+ * @param {Array<{id: string, label: string, title: string, hidden?: boolean}>} [spec.headerButtons] - Header buttons (default: BaseNode.getHeaderButtons())
+ * @returns {typeof BaseNode} Protocol class for NodeRegistry.register
+ */
+function createNodeProtocolClass({ label, icon, actions, stopContinue, headerButtons }) {
+    return class extends BaseNode {
+        /**
+         * Get the display label for this node type
+         * @returns {string}
+         */
+        getTypeLabel() {
+            return label;
+        }
+
+        /**
+         * Get the emoji icon for this node type
+         * @returns {string}
+         */
+        getTypeIcon() {
+            return icon;
+        }
+
+        /**
+         * Get action buttons for the node action bar
+         * @returns {Array<{id: string, label: string, title: string}>}
+         */
+        getActions() {
+            return actions || super.getActions();
+        }
+
+        /**
+         * Check if this node supports stop/continue functionality
+         * @returns {boolean}
+         */
+        supportsStopContinue() {
+            return stopContinue || super.supportsStopContinue();
+        }
+
+        /**
+         * Get header buttons for the node header
+         * @returns {Array<Object>} Array of {id, label, title, hidden?}
+         */
+        getHeaderButtons() {
+            return headerButtons || super.getHeaderButtons();
+        }
+    };
+}
+
+/**
  * Base node protocol class with default implementations
  * All node-specific classes extend this base class
  */
@@ -682,77 +763,18 @@ if (typeof window !== 'undefined') {
     window.HeaderButtons = HeaderButtons;
 }
 
-// Export classes for testing
 // =============================================================================
-// Register built-in node types with NodeRegistry
-// =============================================================================
-
-/**
- * Register all built-in node types with the NodeRegistry.
- * This allows the plugin system to treat built-in types the same as plugins.
- */
-function registerBuiltin_NodeTypes() {
-    if (typeof NodeRegistry === 'undefined') {
-        console.debug('NodeRegistry not available, skipping built-in registration');
-        return;
-    }
-
-    // Built-in type configurations
-    // Note: CSS is not included here because built-in styles are in nodes.css
-    const builtinTypes = [
-        // Note: 'human' is now a plugin (human-node.js)
-        // Note: 'ai' is now a plugin (ai-node.js)
-        // Note: 'note' is now a plugin (note.js)
-        // Note: 'summary' is now a plugin (summary.js)
-        // Note: 'reference' is now a plugin (reference.js)
-        // Note: 'search' is now a plugin (search-node.js)
-        // Note: 'highlight' is now a plugin (highlight-node.js)
-        // Note: 'fetch_result' is now a plugin (fetch-result-node.js)
-        // Note: 'research' is now a plugin (research-node.js)
-        // Note: 'matrix' is now a plugin (matrix-node.js)
-        // Note: 'cell' is now a plugin (cell-node.js)
-        // Note: 'row' is now a plugin (row-node.js)
-        // Note: 'column' is now a plugin (column-node.js)
-        // Note: 'pdf' is now a plugin (pdf-node.js)
-        // Note: 'opinion' is now a plugin (opinion-node.js)
-        // Note: 'synthesis' is now a plugin (synthesis-node.js)
-        // Note: 'review' is now a plugin (review-node.js)
-        // Note: 'factcheck' is now a plugin (factcheck-node.js)
-        // Note: 'image' is now a plugin (image-node.js)
-        // Note: 'flashcard' is now a plugin (flashcard-node.js)
-        // Note: 'csv' is now a plugin (csv-node.js)
-        // Note: 'code' is now a plugin (code-node.js)
-    ];
-
-    // Get default sizes from graph-types.js if available
-    const getSize = (type) => {
-        if (typeof _DEFAULT_NODE_SIZES !== 'undefined' && _DEFAULT_NODE_SIZES[type]) {
-            return _DEFAULT_NODE_SIZES[type];
-        }
-        return { width: 420, height: 200 };
-    };
-
-    for (const config of builtinTypes) {
-        NodeRegistry.register({
-            type: config.type,
-            protocol: config.protocol,
-            defaultSize: getSize(config.type),
-            // Built-in CSS is in nodes.css, not injected
-            css: '',
-            cssVariables: {},
-        });
-    }
-
-    console.debug(`NodeRegistry: Registered ${builtinTypes.length} built-in node types`);
-}
-
-// Auto-register built-in types when this script loads
-registerBuiltin_NodeTypes();
-
 // ES Module exports
+// ============================================================================
 export {
     // Utilities
     Actions,
     // Base class
-    BaseNode, createMockNodeForType, HeaderButtons, registerBuiltin_NodeTypes, validateNodeProtocol, wrapNode
+    BaseNode,
+    createMockNodeForType,
+    createNodeProtocolClass,
+    HeaderButtons,
+    STREAMING_RESPONSE_SPEC,
+    validateNodeProtocol,
+    wrapNode
 };
