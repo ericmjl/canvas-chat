@@ -48,10 +48,6 @@
     flex-shrink: 0;
 }
 
-.multiplayer-controls {
-    display: none;
-}
-
 .logo {
     font-size: 16px;
     font-weight: 600;

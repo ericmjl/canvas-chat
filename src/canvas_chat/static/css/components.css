@@ -1298,16 +1298,6 @@
     transform: rotate(180deg);
 }
 
-.factcheck-spinner {
-    width: 20px;
-    height: 20px;
-    border: 2px solid var(--bg-secondary);
-    border-top-color: var(--accent);
-    border-radius: 50%;
-    animation: spin 0.8s linear infinite;
-    flex-shrink: 0;
-}
-
 .factcheck-inline-spinner {
     width: 16px;
     height: 16px;

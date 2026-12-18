@@ -144,7 +144,3 @@
     stroke: var(--selection-color);
     stroke-width: 3;
 }
-
-.edge-arrow {
-    fill: var(--edge-color);
-}
